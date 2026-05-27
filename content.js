@@ -7,6 +7,35 @@
     return;
   }
 
+  // --- Dashboard pairing bridge --------------------------------------------------------------
+  // On the Magic Extension dashboard ONLY, hand our locally-stored User ID to the page so it
+  // auto-connects (claims) it to the signed-in TechTools account — no manual paste. Restricted
+  // to the dashboard origin so the User ID is never exposed to any other site this runs on.
+  // Protocol must match tools/magic-extension/script.js (setupExtensionBridge / onExtensionMessage).
+  (function dashboardPairingBridge() {
+    var h = window.location.hostname;
+    var onDashboard = (h === 'techtools.cz' || h === 'www.techtools.cz' || h === 'localhost' || h === '127.0.0.1')
+                      && window.location.pathname.indexOf('/tools/magic-extension') === 0;
+    if (!onDashboard) return;
+
+    function sendUid() {
+      try {
+        chrome.runtime.sendMessage({ action: 'getUserId' }, function (resp) {
+          if (chrome.runtime.lastError) return;            // service worker asleep / context gone
+          if (resp && resp.userId) {
+            window.postMessage({ type: 'TRACKTOOLS_UID', uid: resp.userId }, window.location.origin);
+          }
+        });
+      } catch (e) { /* extension context invalidated — ignore */ }
+    }
+
+    sendUid();                                              // offer proactively (page may load after us)
+    window.addEventListener('message', function (e) {       // …and reply to the dashboard's ready ping
+      if (e.source !== window || e.origin !== window.location.origin) return;
+      if (e.data && e.data.type === 'TRACKTOOLS_DASHBOARD_READY') sendUid();
+    });
+  })();
+
   let startTime = Date.now();
   let isActive = true;
   let totalActiveTime = 0;
