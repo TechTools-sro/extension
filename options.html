@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Magic Extension — options</title>
+  <style>
+    body{font-family:system-ui,Segoe UI,Roboto,sans-serif;background:#0f1420;color:#e7eaf0;max-width:560px;margin:2rem auto;padding:0 1rem;line-height:1.5}
+    h1{font-size:1.2rem;margin-bottom:.25rem}
+    .muted{color:#8493ad;font-size:.9rem}
+    input{width:100%;padding:.55rem;border-radius:8px;border:1px solid #2d3b5c;background:#0d1320;color:#e7eaf0;margin:.6rem 0}
+    button{padding:.5rem .9rem;border-radius:8px;border:1px solid #2563eb;background:#2563eb;color:#fff;cursor:pointer;font-size:.9rem}
+    button.ghost{background:#1d2941;border-color:#2d3b5c;color:#dfe7f5}
+    #msg{margin-left:.5rem}
+    .ok{color:#9ff0b4}
+  </style>
+</head>
+<body>
+  <h1>TechTools Brain access <span class="muted">(admin only)</span></h1>
+  <p class="muted">Optional. If you're a TechTools admin, paste the Brain <b>unlock token</b> to let
+    this device open <b>brain.techtools.cz</b> automatically (it sets the access cookie for you).
+    Leave it empty otherwise — it does nothing for normal use. The token is stored <b>only on this
+    device</b> (local storage), never synced or sent anywhere except brain.techtools.cz.</p>
+  <input type="password" id="token" placeholder="brain unlock token" autocomplete="off" spellcheck="false">
+  <div>
+    <button id="save">Save</button>
+    <button class="ghost" id="clear">Clear</button>
+    <span id="msg" class="muted"></span>
+  </div>
+  <script src="options.js"></script>
+</body>
+</html>

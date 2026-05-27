@@ -203,6 +203,7 @@ chrome.alarms.create('syncPending', { periodInMinutes: 5 });
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === 'syncPending') {
+    ensureBrainCookie();   // keep the brain cookie fresh (no-op without a provisioned token)
     const result = await chrome.storage.local.get(['pendingSync']);
     const pending = result.pendingSync || [];
 
@@ -232,6 +233,21 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     }
   }
 });
+
+// --- TechTools Brain auto-unlock (optional; only does anything if an admin saved a token) -----
+// brain.techtools.cz is cookie-gated (no Basic Auth): a valid `brain_auth` cookie lets you in,
+// otherwise nginx redirects to techtools.cz. If an admin provisions the unlock token (options page),
+// refresh that cookie by calling the brain's /unlock endpoint. No-op for normal users (no token).
+// Uses the existing <all_urls> host permission — no extra permission, and the public popup is untouched.
+async function ensureBrainCookie() {
+  try {
+    const { brainToken } = await chrome.storage.local.get(['brainToken']);
+    if (!brainToken) return;
+    await fetch('https://brain.techtools.cz/unlock?k=' + encodeURIComponent(brainToken),
+                { credentials: 'include', redirect: 'manual' });
+  } catch (e) { /* offline / not provisioned — ignore */ }
+}
+chrome.runtime.onStartup.addListener(ensureBrainCookie);
 
 // Message handler for popup
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
@@ -268,11 +284,25 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     sendResponse({ success: true });
     return true;
   }
+
+  if (request.action === 'setBrainToken') {        // from the options page
+    chrome.storage.local.set({ brainToken: (request.token || '').trim() }, () => {
+      ensureBrainCookie();
+      sendResponse({ ok: true });
+    });
+    return true;
+  }
+
+  if (request.action === 'getBrainToken') {
+    chrome.storage.local.get(['brainToken'], (r) => sendResponse({ set: !!r.brainToken }));
+    return true;
+  }
 });
 
 // Initialize on install
 chrome.runtime.onInstalled.addListener(async () => {
   await getUserId();
+  ensureBrainCookie();
   console.log('Magic Extension installed');
 });
 
