@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Magic Extension - Browser Analytics",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Track your browsing habits with powerful analytics, and auto-connect to your TechTools dashboard.",
   "permissions": [
     "tabs",
