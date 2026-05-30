@@ -36,6 +36,43 @@
     });
   })();
 
+  // --- TechTools Brain account-sync (Proton-Pass style) --------------------------------------
+  // Only on techtools.cz, where the shared-auth session cookie is first-party (a background-worker
+  // fetch would count as cross-site, so the SameSite=Lax session cookie wouldn't ride along). Ask
+  // the server whether THIS signed-in account is a brain admin: it returns the brain unlock URL for
+  // admins, or a lock URL otherwise. We relay that to the background worker, which sets/clears the
+  // brain.techtools.cz cookie — so signing in as an admin auto-unlocks brain on this device, and
+  // logging out / signing in as a non-admin locks it again. The unlock token only ever lives in the
+  // background worker's request to brain.techtools.cz, never in this page or the extension's code.
+  (function brainAccountSync() {
+    var h = window.location.hostname;
+    if (h !== 'techtools.cz' && h !== 'www.techtools.cz') return;
+
+    var lastCheck = 0;
+    function checkBrain() {
+      var now = Date.now();
+      if (now - lastCheck < 30000) return;                 // throttle: at most once / 30s per page
+      lastCheck = now;
+      fetch('/shared-auth-api/brain-token', { credentials: 'same-origin' })
+        .then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); })
+        .then(function (res) {
+          var d = res.data || {};
+          try {
+            if (res.status === 200 && d.unlock_url) {
+              chrome.runtime.sendMessage({ action: 'brainSync', unlockUrl: d.unlock_url });
+            } else if (d.lock_url) {                        // not an admin / logged out -> follow the session
+              chrome.runtime.sendMessage({ action: 'brainRevoke', lockUrl: d.lock_url });
+            }
+          } catch (e) { /* extension context invalidated — ignore */ }
+        })
+        .catch(function () { /* offline / endpoint unavailable — ignore */ });
+    }
+
+    checkBrain();                                            // on load
+    window.addEventListener('focus', checkBrain);            // and after refocus (e.g. just signed in)
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) checkBrain(); });
+  })();
+
   let startTime = Date.now();
   let isActive = true;
   let totalActiveTime = 0;

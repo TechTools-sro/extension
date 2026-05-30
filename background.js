@@ -297,6 +297,23 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     chrome.storage.local.get(['brainToken'], (r) => sendResponse({ set: !!r.brainToken }));
     return true;
   }
+
+  // Brain account-sync (from the techtools.cz content script). An admin session was detected,
+  // so set the brain.techtools.cz cookie by calling the server-provided unlock URL. The token
+  // arrives per-request from the server and is never stored — access follows the live session.
+  if (request.action === 'brainSync') {
+    if (request.unlockUrl) {
+      fetch(request.unlockUrl, { credentials: 'include', redirect: 'manual' }).catch(() => {});
+    }
+    return false;
+  }
+
+  // Brain revoke: the techtools.cz session is gone or not an admin — clear the brain cookie so
+  // access tracks the login (Proton-Pass style). The lock URL needs no token (harmless to call).
+  if (request.action === 'brainRevoke') {
+    fetch(request.lockUrl || 'https://brain.techtools.cz/lock', { credentials: 'include', redirect: 'manual' }).catch(() => {});
+    return false;
+  }
 });
 
 // Initialize on install
