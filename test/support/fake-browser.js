@@ -326,8 +326,8 @@ export class FakeBrowser {
     const tab = this.tab(tabId);
     tab.url = url;
     tab.title = '';
-    await this.fire('webNavigation.onCommitted', { tabId, frameId: 0, url, transitionType, transitionQualifiers, timeStamp: this.time, documentLifecycle: 'active' });
     await this.fire('tabs.onUpdated', tabId, { status: 'loading', url }, clone(tab));
+    await this.fire('webNavigation.onCommitted', { tabId, frameId: 0, url, transitionType, transitionQualifiers, timeStamp: this.time, documentLifecycle: 'active' });
     if (title !== null) {
       tab.title = title;
       await this.fire('tabs.onUpdated', tabId, { title }, clone(tab));
@@ -339,8 +339,8 @@ export class FakeBrowser {
     const tab = this.tab(tabId);
     tab.url = url;
     const name = kind === 'spa' ? 'webNavigation.onHistoryStateUpdated' : 'webNavigation.onReferenceFragmentUpdated';
+    await this.fire('tabs.onUpdated', tabId, { status: 'loading', url }, clone(tab));
     await this.fire(name, { tabId, frameId: 0, url, transitionType, transitionQualifiers: [] });
-    await this.fire('tabs.onUpdated', tabId, { url }, clone(tab));
     if (title !== null) {
       tab.title = title;
       await this.fire('tabs.onUpdated', tabId, { title }, clone(tab));
