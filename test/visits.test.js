@@ -334,3 +334,18 @@ test('a page left for a non-web page before it finished loading keeps its visit'
   await b.commit(tab.id, 'chrome://newtab/', { title: 'New Tab' });
   assert.equal(visits(b, 'slow2.example').length, 1);
 });
+
+test('a page that redirects itself at once keeps its visit while its events are still queued', async () => {
+  const { b, tab } = await browserWithTab();
+  const first = 'https://hop.example/first';
+  const committed = { tabId: tab.id, frameId: 0, url: first, transitionType: 'typed', transitionQualifiers: [], documentLifecycle: 'active' };
+  // Chrome's tab object is already on the next address when the first commit reaches the worker.
+  tab.url = 'https://hop.example/after';
+  await b.fire('tabs.onUpdated', tab.id, { status: 'loading', url: first }, { ...tab });
+  await b.fire('webNavigation.onCommitted', committed);
+  await b.fire('tabs.onUpdated', tab.id, { title: 'Redirecting' }, { ...tab, title: 'Redirecting' });
+  await b.commit(tab.id, 'https://hop.example/after', { transitionQualifiers: ['client_redirect'], title: 'After' });
+  await b.advance(6000);
+  const rows = visits(b, 'hop.example').map((row) => [row.data.url, row.data.transition, row.data.redirect]);
+  assert.deepEqual(rows, [[first, 'typed', false], ['https://hop.example/after', 'link', true]]);
+});
