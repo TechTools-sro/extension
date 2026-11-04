@@ -391,6 +391,38 @@ test('pause: a history event on the page opened during it sends nothing and adds
   assert.equal(row.data.referrer, '');
 });
 
+test('pause: a second pause keeps the mark of a page opened during the first', async () => {
+  const { b, tab } = await browserOn();
+  await b.message({ action: 'setPaused', paused: true });
+  await b.commit(tab.id, 'https://clinic.example/record', { title: 'Opened during pause' });
+  await b.message({ action: 'setPaused', paused: false });
+  await b.message({ action: 'setPaused', paused: true });
+  await b.message({ action: 'setPaused', paused: false });
+  await b.advance(70 * 1000);
+  await b.sync();
+  assert.ok(!JSON.stringify(b.syncBodies()).includes('clinic.example'));
+  assert.ok(!JSON.stringify(b.local.data).includes('clinic.example'));
+});
+
+test('pause: an extension reload after resume keeps the mark, a browser restart ends it', async () => {
+  const { b, tab } = await browserOn();
+  await b.message({ action: 'setPaused', paused: true });
+  await b.commit(tab.id, 'https://clinic.example/record', { title: 'Opened during pause' });
+  await b.message({ action: 'setPaused', paused: false });
+  b.killWorker();
+  b.session = new b.session.constructor();
+  await b.boot();
+  await b.fire('runtime.onInstalled', { reason: 'update' });
+  await b.advance(70 * 1000);
+  await b.sync();
+  assert.ok(!JSON.stringify(b.syncBodies()).includes('clinic.example'));
+  assert.equal((await b.message({ action: 'status' })).site.status, 'pausedPage');
+
+  await b.restartBrowser();
+  assert.equal((await b.message({ action: 'status' })).site.status, 'ok');
+  assert.deepEqual(b.local.data.markedTabs, []);
+});
+
 test('pause survives a browser restart: restored tabs stay unsent after resume', async () => {
   const { b, tab } = await browserOn();
   await b.message({ action: 'setPaused', paused: true });
