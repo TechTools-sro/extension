@@ -52,7 +52,7 @@ throws away when the event arrives. The extension runs no script on any site exc
 - Time stops 2 minutes after your last input, so a quiet read longer than that stops counting and the last 2 minutes of a
   break can count as active. Audio with no input is not active time.
 - A page in a background tab is sent only when you first look at it. A page you close without looking at it is never sent.
-- A page opened during a pause is not sent, even after you resume, until you leave it.
+- A page opened during a pause is not sent, even after you resume, until you leave it by a full page load. A route change inside a single-page app is not leaving.
 - While paused, nothing is recorded and nothing is uploaded by itself. Rows recorded before the pause wait for the resume.
   **Sync now** sends them right away.
 - If the account your id is linked to gets closed, the server refuses that id for good. The extension then stops tracking, drops

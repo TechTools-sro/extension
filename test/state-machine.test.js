@@ -373,6 +373,24 @@ test('pause: leaving the paused page after resume tracks the new page', async ()
   assert.equal(b.session.data.liveState.segment.url, 'https://next.example/page');
 });
 
+test('pause: a history event on the page opened during it sends nothing and adds no referrer', async () => {
+  const { b, tab } = await browserOn();
+  await b.message({ action: 'setPaused', paused: true });
+  await b.commit(tab.id, 'https://bank.example/secret?x=1', { title: 'Opened during pause' });
+  await b.message({ action: 'setPaused', paused: false });
+  await b.pushState(tab.id, 'https://bank.example/secret?x=1');
+  await b.pushState(tab.id, 'https://bank.example/other');
+  await b.advance(70 * 1000);
+  const status = await b.message({ action: 'status' });
+  assert.equal(status.site.status, 'pausedPage');
+  await b.sync();
+  assert.ok(!JSON.stringify(b.syncBodies()).includes('bank.example'));
+  await b.commit(tab.id, 'https://next.example/page', { title: 'Next' });
+  await b.advance(6000);
+  const row = b.everRows('pageVisit').find((r) => r.data.domain === 'next.example');
+  assert.equal(row.data.referrer, '');
+});
+
 test('pause survives a browser restart: restored tabs stay unsent after resume', async () => {
   const { b, tab } = await browserOn();
   await b.message({ action: 'setPaused', paused: true });
