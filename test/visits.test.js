@@ -350,3 +350,35 @@ test('a page that redirects itself at once keeps its visit while its events are 
   const rows = visits(b, 'hop.example').map((row) => [row.data.url, row.data.transition, row.data.redirect]);
   assert.deepEqual(rows, [[first, 'typed', false], ['https://hop.example/after', 'link', true]]);
 });
+
+test('a page that rewrites its address during load, with the tab ahead of the events, is one visit with its title and transition', async () => {
+  const { b, tab } = await browserWithTab();
+  await b.lagged(async () => {
+    await b.commit(tab.id, 'https://app.example/pushload', { transitionType: 'typed', complete: false });
+    await b.pushState(tab.id, 'https://app.example/pushload-a', { title: 'Push at load' });
+  });
+  await b.advance(6000);
+  const rows = visits(b, 'app.example');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].data.url, 'https://app.example/pushload-a');
+  assert.equal(rows[0].data.title, 'Push at load');
+  assert.equal(rows[0].data.transition, 'typed');
+});
+
+test('a page that names itself after load waits for the title, and an untitled one for the settle time', async () => {
+  const { b, tab } = await browserWithTab();
+  await b.commit(tab.id, 'https://late.example/page');
+  assert.equal(visits(b, 'late.example').length, 0, 'status complete with no title does not write the row');
+  await b.advance(1500);
+  assert.equal(visits(b, 'late.example').length, 0);
+  b.tab(tab.id).title = 'Late title';
+  await b.fire('tabs.onUpdated', tab.id, { title: 'Late title' }, { ...b.tab(tab.id) });
+  await b.advance(10);
+  assert.deepEqual(visits(b, 'late.example').map((r) => r.data.title), ['Late title']);
+
+  await b.commit(tab.id, 'https://never.example/page');
+  await b.advance(1500);
+  assert.equal(visits(b, 'never.example').length, 0);
+  await b.advance(5000);
+  assert.deepEqual(visits(b, 'never.example').map((r) => r.data.title), ['']);
+});
