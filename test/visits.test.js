@@ -420,3 +420,18 @@ test('net::ERR_ABORTED (Stop, a 204, a download) keeps tracking the page on scre
   assert.deepEqual(b.everRows('timeSpent').filter((r) => r.data.domain === 'a.example').map((r) => r.data.duration), [11]);
   assert.equal(b.session.data.liveState.tabs[tab.id].failed, false);
 });
+
+test('back and forward are stored as other, on a commit and on a history event, so they stay in the totals', async () => {
+  const { b, tab } = await browserWithTab();
+  await b.commit(tab.id, 'https://a.example/typed', { transitionType: 'typed', title: 'A' });
+  await b.advance(6000);
+  await b.commit(tab.id, 'https://a.example/next', { title: 'Next' });
+  await b.advance(6000);
+  await b.commit(tab.id, 'https://a.example/typed', { transitionType: 'typed', transitionQualifiers: ['forward_back'], title: 'A' });
+  await b.advance(6000);
+  await b.commit(tab.id, 'https://a.example/again', { transitionType: 'reload', transitionQualifiers: ['forward_back'], title: 'Again' });
+  await b.advance(6000);
+  await b.fire('webNavigation.onHistoryStateUpdated', { tabId: tab.id, frameId: 0, url: 'https://a.example/spa', transitionType: 'typed', transitionQualifiers: ['forward_back'] });
+  await b.advance(6000);
+  assert.deepEqual(visits(b).map((r) => r.data.transition), ['typed', 'link', 'other', 'other', 'other']);
+});
