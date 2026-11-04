@@ -161,6 +161,7 @@ async function syncPressed() {
   button.disabled = false;
   button.textContent = 'Sync now';
   setNote(byId('syncLine'), result ? describeSync(result, result.pending) : { text: 'The extension did not answer.', tone: 'bad' });
+  if (result?.error === 'revoked') await loadStatus();
 }
 
 async function init() {

@@ -95,6 +95,11 @@ async function syncNow() {
   button.disabled = false;
   button.textContent = 'Sync now';
   setNote(byId('syncNote'), result ? describeSync(result, result.pending) : { text: 'The extension did not answer.', tone: 'bad' });
+  // The server just said this id is closed, so the panel stops showing a live tracker at once.
+  if (result?.error === 'revoked') {
+    await loadStatus();
+    return;
+  }
   await loadStats();
 }
 
