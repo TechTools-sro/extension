@@ -39,7 +39,9 @@ async function addExclusion(event) {
   if (!value) return;
   const reply = await send('excludeSite', { domain: value });
   if (!reply?.ok) {
-    error.textContent = 'That does not look like a site name. Try one like bank.example.';
+    error.textContent = reply?.error === 'too_many'
+      ? 'The list is full, so this site was not excluded. Remove one first.'
+      : 'That does not look like a site name. Try one like bank.example.';
     error.hidden = false;
     return;
   }

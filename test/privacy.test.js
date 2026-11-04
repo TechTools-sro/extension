@@ -183,3 +183,24 @@ test('an incognito tab object is never tracked even if one reaches the worker', 
   await b.sync();
   assert.ok(!JSON.stringify(b.syncBodies()).includes('private.example'));
 });
+
+test('Include on a subdomain of an excluded site says what covers it, and the list stays', async () => {
+  const b = await startedBrowser();
+  await b.message({ action: 'excludeSite', domain: 'example.com' });
+  const reply = await b.message({ action: 'includeSite', domain: 'docs.example.com' });
+  assert.equal(reply.ok, false);
+  assert.equal(reply.coveredBy, 'example.com');
+  assert.deepEqual(reply.settings.excludedDomains, ['example.com']);
+  assert.equal((await b.message({ action: 'includeSite', domain: 'example.com' })).ok, true);
+  assert.deepEqual((await b.message({ action: 'getSettings' })).settings.excludedDomains, []);
+});
+
+test('the exclusion after the last free place is refused, and a listed one still answers ok', async () => {
+  const b = await startedBrowser();
+  const full = Array.from({ length: 500 }, (_, i) => `site${i}.example`);
+  await b.message({ action: 'saveSettings', patch: { excludedDomains: full } });
+  const reply = await b.message({ action: 'excludeSite', domain: 'bank.example' });
+  assert.deepEqual([reply.ok, reply.error], [false, 'too_many']);
+  assert.equal((await b.message({ action: 'excludeSite', domain: 'site7.example' })).ok, true);
+  assert.equal((await b.message({ action: 'getSettings' })).settings.excludedDomains.length, 500);
+});

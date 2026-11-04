@@ -120,8 +120,10 @@ function bind() {
   });
   byId('siteAction').addEventListener('click', async () => {
     if (!siteDomain) return;
-    await send(siteStatus === 'excluded' ? 'includeSite' : 'excludeSite', { domain: siteDomain });
+    const reply = await send(siteStatus === 'excluded' ? 'includeSite' : 'excludeSite', { domain: siteDomain });
     await loadStatus();
+    if (reply?.error === 'covered') byId('siteState').textContent = `Excluded through ${reply.coveredBy}. Remove that one in the settings to include this site.`;
+    if (reply?.error === 'too_many') byId('siteState').textContent = 'The list of excluded sites is full, so this site is still tracked. Remove one in the settings first.';
   });
   for (const button of document.querySelectorAll('.range-btn')) {
     button.addEventListener('click', () => {
