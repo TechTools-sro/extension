@@ -1,18 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Magic Extension - Browser Analytics",
-  "version": "1.4.0",
-  "description": "Track your browsing habits with powerful analytics, and auto-connect to your TechTools dashboard.",
-  "permissions": [
-    "tabs",
-    "storage",
-    "alarms",
-    "idle"
-  ],
-  "host_permissions": [
-    "https://techtools.cz/*",
-    "<all_urls>"
-  ],
+  "version": "2.0.0",
+  "description": "Your own browsing time and habits on your TechTools dashboard. Query strings, Incognito and page content never leave the browser.",
+  "minimum_chrome_version": "110",
+  "incognito": "not_allowed",
+  "permissions": ["tabs", "storage", "alarms", "idle", "webNavigation"],
+  "optional_permissions": ["downloads"],
+  "host_permissions": ["https://techtools.cz/*", "https://brain.techtools.cz/*"],
   "action": {
     "default_popup": "popup.html",
     "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
@@ -20,12 +15,14 @@
   "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"]
+      "matches": ["https://techtools.cz/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
     }
   ],
   "options_page": "options.html",
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "type": "module"
   }
 }

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Start Magic Extension</title>
+  <link rel="stylesheet" href="shared.css">
+  <link rel="stylesheet" href="welcome.css">
+</head>
+<body>
+  <main class="layout">
+    <section class="intro">
+      <div class="intro-text">
+        <div class="brand">
+          <img src="icons/icon48.png" alt="" width="32" height="32">
+          <span>Magic Extension</span>
+        </div>
+        <h1>Decide what leaves this browser.</h1>
+        <p class="lede">Magic Extension shows you where your browsing time goes, on your own TechTools dashboard. Nothing is recorded or sent until you press Start tracking.</p>
+        <div class="start">
+          <button class="btn btn-primary btn-start" id="start" type="button">Start tracking</button>
+          <a class="btn" id="dashboard" href="https://techtools.cz/tools/magic-extension/app/" target="_blank" rel="noopener" hidden>Open dashboard</a>
+        </div>
+        <p class="note start-note" id="startNote" role="status"></p>
+      </div>
+      <div class="intro-sample">
+        <div class="wire" id="sample"></div>
+        <p class="note sample-note">A sample page, with the settings on this page. Green is sent, red never leaves.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>What is sent</h2>
+      <ul class="plain">
+        <li>Address of the page in the focused tab, without query or fragment</li>
+        <li>Page title, unless you turn it off</li>
+        <li>Active time per page: focused window, not idle, not paused</li>
+        <li>How you got there: typed, link, reload, bookmark, form, and route changes inside a page</li>
+        <li>Referring site, as a domain only</li>
+        <li>Seconds with audible sound, per site and day</li>
+        <li>Tabs and windows: opened, closed, switched, highest count</li>
+        <li>Idle and locked seconds per day</li>
+        <li>Download count and bytes, only if you turn it on later in the settings</li>
+        <li>Extension version, browser, operating system, architecture, time zone</li>
+        <li>An id made on this computer, which connects this browser to your data</li>
+      </ul>
+      <p class="note card-foot">Sent over HTTPS to techtools.cz. Visible on the dashboard after you sign in and link this browser.</p>
+    </section>
+
+    <section class="card">
+      <h2>What is never sent</h2>
+      <ul class="plain plain-never">
+        <li>Query strings and fragments, where tokens and search terms live</li>
+        <li>Anything from Incognito</li>
+        <li>Local files and other non-web pages</li>
+        <li>Private network addresses, while that setting below is on</li>
+        <li>Sites you exclude</li>
+        <li>Page content, keystrokes, form values, cookies</li>
+        <li>Browser history from before the install</li>
+        <li>File names and addresses of downloads</li>
+      </ul>
+      <p class="note card-foot">The extension runs code only on techtools.cz, to link this browser to your account. It runs nothing on other sites.</p>
+    </section>
+
+    <section class="card card-settings">
+      <h2>Your settings</h2>
+      <div class="toggles">
+        <label class="toggle">
+          <span class="toggle-name">Domain only</span>
+          <input type="checkbox" id="domainOnly">
+          <span class="toggle-help">Send the site name and no path or title.</span>
+        </label>
+        <label class="toggle">
+          <span class="toggle-name">Page titles</span>
+          <input type="checkbox" id="sendTitles" checked>
+          <span class="toggle-help">Send the title shown on the tab.</span>
+        </label>
+        <label class="toggle">
+          <span class="toggle-name">Skip private network pages</span>
+          <input type="checkbox" id="skipPrivateHosts" checked>
+          <span class="toggle-help">Record nothing from localhost, 192.168.x.x and other private addresses, .local and .internal.</span>
+        </label>
+      </div>
+      <h3>Excluded sites</h3>
+      <form class="field-row" id="excludeForm">
+        <input id="excludeInput" type="text" placeholder="bank.example" autocomplete="off" spellcheck="false" aria-label="Site to exclude">
+        <button class="btn" type="submit">Exclude</button>
+      </form>
+      <p class="note note-bad" id="excludeError" role="status" hidden></p>
+      <div class="chips" id="excluded"></div>
+      <p class="note card-foot">You can change all of this later in the settings, and pause at any time from the toolbar icon.</p>
+    </section>
+  </main>
+  <script type="module" src="welcome.js"></script>
+</body>
+</html>

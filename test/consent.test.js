@@ -1,0 +1,258 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { FakeBrowser, startedBrowser } from './support/fake-browser.js';
+
+test('fresh install: opens the welcome page and records and sends nothing', async () => {
+  const b = new FakeBrowser();
+  await b.boot();
+  await b.fire('runtime.onInstalled', { reason: 'install' });
+  assert.deepEqual(b.createdTabs, [`chrome-extension://${b.chrome.runtime.id}/welcome.html`]);
+
+  const tab = await b.openTab({ url: 'https://before.example/', title: 'Before', active: true });
+  await b.commit(tab.id, 'https://before.example/page', { title: 'Before page' });
+  await b.setAudible(tab.id, true);
+  await b.advance(30 * 60000);
+  await b.restartWorker();
+  await b.fire('alarms.onAlarm', { name: 'mx-flush' });
+
+  assert.deepEqual(b.requests, [], 'not one request');
+  assert.equal(b.local.data.userId, undefined, 'no id before consent');
+  assert.equal(b.local.data.consent, undefined);
+  assert.deepEqual(b.alarms.size, 0, 'no alarm wakes the worker before consent');
+  const stored = JSON.stringify(b.local.data) + JSON.stringify(b.session.data);
+  assert.ok(!stored.includes('before.example'));
+  assert.equal(b.badgeText, '!');
+});
+
+test('fresh install: a reload does not open the welcome page again once consented', async () => {
+  const b = await startedBrowser();
+  b.createdTabs.length = 0;
+  await b.fire('runtime.onInstalled', { reason: 'update', previousVersion: '2.0.0' });
+  assert.deepEqual(b.createdTabs, []);
+});
+
+test('before consent the id is not handed out, and Sync now and summary refuse', async () => {
+  const b = new FakeBrowser();
+  await b.boot();
+  const id = await b.message({ action: 'getUserId' }, b.contentSender());
+  assert.deepEqual(id, { ok: false });
+  const sync = await b.sync();
+  assert.equal(sync.ok, false);
+  assert.equal(sync.error, 'no_consent');
+  const summary = await b.message({ action: 'summary', range: 'today' });
+  assert.equal(summary.ok, false);
+  assert.deepEqual(b.requests, []);
+});
+
+test('Start tracking: creates the id, the alarms, applies the chosen settings and starts on the current tab', async () => {
+  const b = new FakeBrowser();
+  await b.boot();
+  b.addTab({ url: 'https://current.example/page', title: 'Current', active: true });
+  const reply = await b.consent({ domainOnly: true, sendTitles: false, excludedDomains: ['bank.example'], downloads: true });
+  assert.equal(reply.ok, true);
+  assert.match(b.local.data.userId, /^user_[0-9a-f]{32}$/);
+  assert.equal(b.local.data.consent.given, true);
+  assert.equal(b.local.data.consent.source, 'welcome');
+  assert.equal(b.local.data.settings.domainOnly, true);
+  assert.equal(b.local.data.settings.sendTitles, false);
+  assert.deepEqual(b.local.data.settings.excludedDomains, ['bank.example']);
+  assert.equal(b.local.data.settings.downloads, false, 'downloads need the permission from options');
+  assert.equal(b.local.data.settings.skipPrivateHosts, true, 'private hosts are skipped on a fresh install');
+  assert.deepEqual([...b.alarms.keys()].sort(), ['mx-flush', 'mx-heartbeat']);
+  assert.equal(b.session.data.liveState.segment.url, 'https://current.example/');
+  assert.equal(b.badgeText, '');
+  assert.ok(!reply.userId, 'the reply does not carry the full id');
+});
+
+test('consent is stored: a restart keeps tracking and never asks again', async () => {
+  const b = await startedBrowser();
+  const id = b.local.data.userId;
+  b.addTab({ url: 'https://kept.example/', active: true });
+  await b.restartBrowser();
+  assert.equal(b.local.data.userId, id);
+  assert.equal(b.session.data.liveState.segment.url, 'https://kept.example/');
+  assert.deepEqual(b.createdTabs, []);
+});
+
+test('update from 1.x: keeps tracking without asking, keeps the id, migrates the queue, drops the token', async () => {
+  const b = new FakeBrowser();
+  Object.assign(b.local.data, {
+    userId: 'user_1716800000000_abc123xyz',
+    isPaused: false,
+    brainToken: 'SECRET-BRAIN-TOKEN',
+    pendingSync: [
+      { endpoint: '/visit', timestamp: '2026-11-04T09:00:00.000Z', data: { userId: 'user_1716800000000_abc123xyz', url: 'https://old.example/a?token=SECRET#f', domain: 'old.example', title: 'Old A', referrer: '' } },
+      { endpoint: '/time', timestamp: '2026-11-04T09:01:00.000Z', data: { url: 'https://old.example/a?token=SECRET', domain: 'old.example', title: 'Old A', duration: 30 } },
+      { endpoint: '/event', timestamp: '2026-11-04T09:02:00.000Z', data: { url: 'https://old.example/a', event: 'tabActivated' } },
+      { endpoint: '/visit', timestamp: '2026-11-04T09:03:00.000Z', data: { url: 'file:///home/me/tax.pdf', domain: '', title: 'tax' } },
+      { endpoint: '/visit', timestamp: '2026-11-04T09:04:00.000Z', data: { url: 'chrome://extensions', domain: 'extensions', title: 'Extensions' } },
+    ],
+  });
+  b.alarms.set('syncPending', { periodMs: 300000, due: b.time + 300000 });
+  b.addTab({ url: 'https://still.example/', title: 'Still', active: true });
+  await b.boot();
+  await b.fire('runtime.onInstalled', { reason: 'update', previousVersion: '1.4.0' });
+
+  assert.deepEqual(b.createdTabs, [], 'no welcome page on an update');
+  assert.equal(b.local.data.userId, 'user_1716800000000_abc123xyz');
+  assert.equal(b.local.data.consent.given, true);
+  assert.equal(b.local.data.consent.source, 'update');
+  assert.equal(b.local.data.settings.skipPrivateHosts, false, 'an upgraded install keeps its stats as they were');
+  assert.equal(b.local.data.pendingSync, undefined);
+  assert.equal(b.local.data.brainToken, undefined);
+  assert.ok(!b.alarms.has('syncPending'));
+  assert.deepEqual([...b.alarms.keys()].sort(), ['mx-flush', 'mx-heartbeat']);
+  assert.equal(b.session.data.liveState.segment.url, 'https://still.example/');
+
+  const types = b.storedRows().filter((row) => row.data.domain === 'old.example').map((row) => [row.type, row.data.url]);
+  assert.deepEqual(types, [['pageVisit', 'https://old.example/a'], ['timeSpent', 'https://old.example/a']]);
+
+  await b.sync();
+  const sent = JSON.stringify(b.syncBodies());
+  assert.ok(!sent.includes('SECRET') && !sent.includes('tax.pdf'));
+  assert.ok(!sent.includes('tabActivated'), 'v2 sends no tabEvent');
+  assert.equal(b.syncBodies()[0].userId, 'user_1716800000000_abc123xyz');
+});
+
+test('update from 1.x: private hosts stay tracked until the person turns the setting on', async () => {
+  const b = new FakeBrowser();
+  Object.assign(b.local.data, { userId: 'user_1716800000000_abc123xyz' });
+  const tab = b.addTab({ url: 'http://192.168.1.10/admin', title: 'Router', active: true });
+  await b.boot();
+  assert.equal(b.session.data.liveState.segment.url, 'http://192.168.1.10/admin');
+  await b.message({ action: 'saveSettings', patch: { skipPrivateHosts: true } });
+  assert.equal(b.session.data.liveState.segment, null);
+  assert.equal(b.tab(tab.id).url, 'http://192.168.1.10/admin');
+});
+
+test('extension reload or update: the mirror is recovered although the browser did not restart', async () => {
+  const b = await startedBrowser();
+  const tab = await b.openTab({ url: 'about:blank', active: true });
+  await b.commit(tab.id, 'https://reloaded.example/', { title: 'Reloaded' });
+  await b.advance(70000);
+  b.killWorker();
+  b.session.data = {};
+  await b.boot();
+  await b.fire('runtime.onInstalled', { reason: 'update', previousVersion: '2.0.0' });
+  const rows = b.everRows('timeSpent').filter((row) => row.data.domain === 'reloaded.example');
+  assert.deepEqual(rows.map((row) => row.data.duration), [60]);
+  assert.equal(b.session.data.liveState.segment.url, 'https://reloaded.example/');
+});
+
+test('update from 1.x: a paused install stays paused', async () => {
+  const b = new FakeBrowser();
+  Object.assign(b.local.data, { userId: 'user_1716800000000_abc123xyz', isPaused: true });
+  b.addTab({ url: 'https://old.example/', active: true });
+  await b.boot();
+  assert.equal(b.session.data.liveState.segment, null);
+  const status = await b.message({ action: 'status' });
+  assert.equal(status.paused, true);
+  assert.equal(status.consented, true);
+  assert.equal(b.badgeText, 'II');
+});
+
+test('the migration runs once and later boots leave the queue alone', async () => {
+  const b = new FakeBrowser();
+  Object.assign(b.local.data, {
+    userId: 'user_1716800000000_abc123xyz',
+    pendingSync: [{ endpoint: '/visit', timestamp: '2026-11-04T09:00:00.000Z', data: { url: 'https://old.example/a', domain: 'old.example', title: 'A' } }],
+  });
+  await b.boot();
+  await b.restartWorker();
+  assert.equal(b.storedRows('pageVisit').filter((row) => row.data.domain === 'old.example').length, 1);
+});
+
+test('generate a new id: the old one stays out of later envelopes, the bridge offers the new one', async () => {
+  const b = await startedBrowser();
+  const before = b.local.data.userId;
+  const reply = await b.message({ action: 'rotateId' });
+  assert.equal(reply.ok, true);
+  assert.notEqual(b.local.data.userId, before);
+  assert.match(b.local.data.userId, /^user_[0-9a-f]{32}$/);
+  assert.ok(!reply.masked.includes(b.local.data.userId));
+  const offered = await b.message({ action: 'getUserId' }, b.contentSender());
+  assert.equal(offered.userId, b.local.data.userId);
+  await b.openTab({ url: 'https://after.example/' });
+  await b.sync();
+  assert.ok(b.syncBodies().every((body) => body.userId === b.local.data.userId));
+});
+
+test('options show a masked id and hand out the full one only for the copy button', async () => {
+  const b = await startedBrowser();
+  const masked = await b.message({ action: 'getId' });
+  assert.equal(masked.ok, true);
+  assert.ok(!masked.masked.includes(b.local.data.userId));
+  assert.equal(masked.masked.length, 12);
+  const full = await b.message({ action: 'copyId' });
+  assert.equal(full.userId, b.local.data.userId);
+});
+
+test('the revoked wording tells the person what to do', async () => {
+  const { describeSync, REVOKED_TEXT } = await import('../lib/ui.js');
+  assert.equal(describeSync({ error: 'revoked' }).text, REVOKED_TEXT);
+  assert.equal(describeSync({ error: 'revoked' }).tone, 'bad');
+  assert.ok(REVOKED_TEXT.includes('new id'));
+  assert.ok(describeSync({ sent: 2, rejected: 2, code: 'invalid_user_id' }).text.includes('new id'));
+});
+
+test('summary: POST with the local dates and the IANA zone, the id only in the body', async () => {
+  const b = await startedBrowser({ start: new Date(2026, 10, 4, 0, 30).getTime() });
+  const reply = await b.message({ action: 'summary', range: '7d' });
+  assert.equal(reply.ok, true);
+  assert.equal(reply.summary.totalVisits, 3);
+  const request = b.requests.find((r) => r.url.endsWith('/summary'));
+  assert.equal(request.init.method, 'POST');
+  assert.ok(!request.url.includes('user_'));
+  assert.equal(request.body.userId, b.local.data.userId);
+  assert.equal(request.body.start_date, '2026-10-29');
+  assert.equal(request.body.end_date, '2026-11-04');
+  assert.equal(request.body.tz, Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const today = await b.message({ action: 'summary', range: 'today' });
+  assert.equal(today.ok, true);
+  assert.equal(b.requests.filter((r) => r.url.endsWith('/summary'))[1].body.start_date, '2026-11-04');
+});
+
+test('summary: a failure is reported, not hidden behind zeros', async () => {
+  const b = await startedBrowser();
+  b.server = () => new Response('', { status: 500 });
+  assert.deepEqual(await b.message({ action: 'summary', range: 'today' }), { ok: false, error: 'http_500' });
+  b.server = () => { throw new TypeError('Failed to fetch'); };
+  assert.deepEqual(await b.message({ action: 'summary', range: 'today' }), { ok: false, error: 'network' });
+});
+
+test('status: reports the current site and its state for the popup', async () => {
+  const b = await startedBrowser({ settings: { excludedDomains: ['gone.example'] } });
+  const tab = await b.openTab({ url: 'about:blank', active: true });
+  await b.commit(tab.id, 'https://www.live.example/page', { title: 'Live' });
+  assert.deepEqual((await b.message({ action: 'status' })).site, { domain: 'live.example', status: 'ok' });
+  await b.commit(tab.id, 'https://gone.example/', { title: 'Gone' });
+  assert.deepEqual((await b.message({ action: 'status' })).site, { domain: 'gone.example', status: 'excluded' });
+  await b.commit(tab.id, 'http://192.168.0.1/', { title: 'Router' });
+  assert.deepEqual((await b.message({ action: 'status' })).site, { domain: '192.168.0.1', status: 'private' });
+  await b.commit(tab.id, 'chrome://settings/');
+  assert.deepEqual((await b.message({ action: 'status' })).site, { domain: null, status: 'unsupported' });
+  await b.message({ action: 'setPaused', paused: true });
+  await b.commit(tab.id, 'https://secret.example/', { title: 'S' });
+  await b.message({ action: 'setPaused', paused: false });
+  assert.deepEqual((await b.message({ action: 'status' })).site, { domain: 'secret.example', status: 'pausedPage' });
+});
+
+test('sync wording: every outcome reads true, and a failure is marked', async () => {
+  const { describeSync, formatAgo } = await import('../lib/ui.js');
+  assert.equal(describeSync(null).text, 'Nothing has been sent yet.');
+  assert.equal(describeSync({ error: 'network' }, 3).tone, 'bad');
+  assert.ok(describeSync({ error: 'network' }, 3).text.includes('3 rows still waiting'));
+  assert.ok(describeSync({ error: 'http_503' }, 1).text.includes('HTTP 503'));
+  assert.ok(describeSync({ error: 'http_503' }, 1).text.includes('1 row still waiting'));
+  assert.equal(describeSync({ error: 'bad_response' }).tone, 'bad');
+  assert.ok(describeSync({ error: 'http_422', code: 'INVALID_USER_ID', dropped: 2 }).text.includes('new id'));
+  assert.ok(describeSync({ error: 'http_400', dropped: 2 }).text.includes('2 rows were dropped'));
+  assert.equal(describeSync({ ok: true, sent: 0 }).tone, 'ok');
+  const mixed = describeSync({ ok: true, sent: 5, duplicates: 1, rejected: 2 });
+  assert.ok(mixed.text.includes('Sent 5 rows') && mixed.text.includes('1 already stored') && mixed.text.includes('2 refused'));
+  assert.equal(mixed.tone, 'bad');
+  assert.equal(formatAgo(1000, 1000 + 5000), 'just now');
+  assert.equal(formatAgo(0, 5 * 60000), '5 min ago');
+  assert.equal(formatAgo(0, 3 * 3600000), '3 h ago');
+  assert.equal(formatAgo(0, 72 * 3600000), '3 days ago');
+});

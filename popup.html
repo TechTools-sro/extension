@@ -1,229 +1,73 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <style>
-    /* ---- TechTools brand palette (rebrand 2026-05-25: blue double-T + purple→teal UI accent) ---- */
-    :root {
-      --bg: #0a0a0f;
-      --surface: #16161f;
-      --surface-2: #1e1e2a;
-      --border: rgba(255,255,255,0.08);
-      --border-strong: rgba(255,255,255,0.14);
-      --text: #e4e4eb;
-      --text-dim: #8888a0;
-      --muted: #55556a;
-      --grad: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 45%, #00cec9 100%);
-      --ok: #55efc4;
-      --warn: #fdcb6e;
-    }
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-
-    body {
-      width: 360px;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      font-size: 13px;
-      line-height: 1.4;
-    }
-    .container { padding: 14px; }
-
-    /* ---- Header ---- */
-    .header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-    .header img { width: 30px; height: 30px; flex-shrink: 0; }
-    .header .titles h1 {
-      font-size: 16px; font-weight: 700; letter-spacing: -0.2px;
-      background: var(--grad); -webkit-background-clip: text; background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-    .header .titles p { font-size: 10.5px; color: var(--text-dim); margin-top: 1px; }
-
-    /* ---- Status bar ---- */
-    .statusbar {
-      display: flex; align-items: center; gap: 8px;
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 10px; padding: 8px 11px; margin-bottom: 10px;
-    }
-    .status { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: var(--ok); flex: 1; }
-    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); animation: pulse 2s infinite; }
-    .status.paused { color: var(--warn); }
-    .status.paused .status-dot { background: var(--warn); box-shadow: none; animation: none; }
-    .pill {
-      font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
-      color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong);
-      border-radius: 999px; padding: 5px 14px; transition: background .15s, border-color .15s;
-    }
-    .pill:hover { background: #2a2a3c; border-color: #3a3a5a; }
-
-    /* ---- Range toggle ---- */
-    .range { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 3px; margin-bottom: 8px; }
-    .range-btn {
-      flex: 1; font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer;
-      color: var(--text-dim); background: transparent; border: none; border-radius: 6px; padding: 6px 0;
-      transition: color .15s, background .15s;
-    }
-    .range-btn.active { color: #fff; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border-strong); }
-
-    /* ---- Stats grid ---- */
-    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-    .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 11px; }
-    .stat-value { display: block; font-size: 22px; font-weight: 700; color: #fff; line-height: 1.1; }
-    .stat-label { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--text-dim); margin-top: 5px; }
-    .stat-label svg { width: 11px; height: 11px; opacity: .8; }
-
-    /* ---- Capabilities card ---- */
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; margin-bottom: 12px; }
-    .card-title { font-size: 10px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); margin-bottom: 9px; }
-    .caps { list-style: none; display: grid; gap: 6px; }
-    .caps li { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--text); }
-    .caps li svg { width: 14px; height: 14px; flex-shrink: 0; margin-top: 1px; }
-    .caps li span { color: var(--text-dim); }
-    .caps li b { font-weight: 600; color: var(--text); }
-
-    /* ---- User ID ---- */
-    .field-label { font-size: 10px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
-    .id-row { display: flex; gap: 6px; margin-bottom: 12px; }
-    .id-row input {
-      flex: 1; min-width: 0; padding: 9px 10px; background: var(--surface); border: 1px solid var(--border);
-      border-radius: 8px; color: var(--text-dim); font-size: 11px; font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-    }
-    .id-row button {
-      font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; padding: 0 14px;
-      background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 8px; color: var(--text);
-      transition: background .15s;
-    }
-    .id-row button:hover { background: #2a2a3c; }
-
-    /* ---- Actions ---- */
-    .btn {
-      display: flex; align-items: center; justify-content: center; gap: 8px;
-      width: 100%; padding: 11px; border-radius: 9px; font: inherit; font-size: 13px; font-weight: 600;
-      border: none; cursor: pointer; text-decoration: none; transition: opacity .15s, background .15s;
-    }
-    .btn svg { width: 15px; height: 15px; }
-    .btn-primary { background: var(--grad); color: #0a0a0f; margin-bottom: 8px; }
-    .btn-primary:hover { opacity: .92; }
-    .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); }
-    .btn-secondary:hover { background: var(--surface-2); }
-    .btn-secondary:disabled { opacity: .6; cursor: default; }
-    .badge {
-      display: none; min-width: 18px; padding: 1px 6px; border-radius: 999px;
-      background: var(--warn); color: #0a0a0f; font-size: 10px; font-weight: 800;
-    }
-    .sync-sub { text-align: center; font-size: 10.5px; color: var(--muted); margin-top: 7px; }
-
-    /* ---- Footer ---- */
-    .footer { text-align: center; font-size: 10px; color: var(--muted); margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
-    .footer a { color: var(--text-dim); text-decoration: none; }
-    .footer a:hover { color: var(--text); }
-
-    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
-  </style>
+  <meta charset="utf-8">
+  <title>Magic Extension</title>
+  <link rel="stylesheet" href="shared.css">
+  <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <div class="container">
+  <header class="top">
+    <img src="icons/icon48.png" alt="" width="28" height="28">
+    <h1>Magic Extension</h1>
+    <span class="state" id="state" role="status"></span>
+  </header>
 
-    <div class="header">
-      <img src="icons/icon128.png" alt="">
-      <div class="titles">
-        <h1>Magic Extension</h1>
-        <p>Browser analytics · TechTools.cz</p>
+  <section class="setup" id="setup" hidden>
+    <h2>Tracking has not started</h2>
+    <p class="note">Nothing is recorded or sent until you choose what may leave this browser.</p>
+    <button class="btn btn-primary" id="openWelcome" type="button">Review and start</button>
+  </section>
+
+  <section class="setup" id="revoked" hidden>
+    <h2>Tracking stopped</h2>
+    <p class="note" id="revokedText"></p>
+    <button class="btn btn-primary" id="newId" type="button">Generate a new id</button>
+  </section>
+
+  <main id="main" hidden>
+    <div class="range" role="group" aria-label="Period">
+      <button type="button" class="range-btn is-on" data-range="today" aria-pressed="true">Today</button>
+      <button type="button" class="range-btn" data-range="7d" aria-pressed="false">7 days</button>
+    </div>
+
+    <dl class="numbers" id="numbers">
+      <div class="number number-main">
+        <dd id="statTime">-</dd>
+        <dt>Active time</dt>
       </div>
-    </div>
-
-    <div class="statusbar">
-      <div class="status" id="status">
-        <span class="status-dot"></span>
-        <span id="statusText">Tracking Active</span>
+      <div class="number">
+        <dd id="statVisits">-</dd>
+        <dt>Page visits</dt>
       </div>
-      <button class="pill" id="pauseBtn">Pause</button>
-    </div>
-
-    <div class="range" role="tablist">
-      <button class="range-btn active" data-range="today">Today</button>
-      <button class="range-btn" data-range="7d">Last 7 days</button>
-    </div>
-
-    <div class="stats">
-      <div class="stat">
-        <span class="stat-value" id="statVisits">–</span>
-        <span class="stat-label">
-          <svg viewBox="0 0 24 24" fill="none" stroke="#a29bfe" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
-          Page visits
-        </span>
+      <div class="number">
+        <dd id="statSites">-</dd>
+        <dt>Sites</dt>
       </div>
-      <div class="stat">
-        <span class="stat-value" id="statTime">–</span>
-        <span class="stat-label">
-          <svg viewBox="0 0 24 24" fill="none" stroke="#00cec9" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          Time tracked
-        </span>
+    </dl>
+    <p class="note note-bad" id="statsError" role="status" hidden></p>
+
+    <section class="site" aria-label="Current site">
+      <div class="site-text">
+        <p class="site-name" id="siteName">No web page</p>
+        <p class="note" id="siteState"></p>
       </div>
-      <div class="stat">
-        <span class="stat-value" id="statSites">–</span>
-        <span class="stat-label">
-          <svg viewBox="0 0 24 24" fill="none" stroke="#a29bfe" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"/></svg>
-          Unique sites
-        </span>
-      </div>
-      <div class="stat">
-        <span class="stat-value" id="statAvg">–</span>
-        <span class="stat-label">
-          <svg viewBox="0 0 24 24" fill="none" stroke="#00cec9" stroke-width="2"><path d="M3 17l6-6 4 4 7-7"/><path d="M17 8h4v4"/></svg>
-          Avg / visit
-        </span>
-      </div>
+      <button class="btn" id="siteAction" type="button" hidden></button>
+    </section>
+
+    <div class="actions">
+      <button class="btn" id="pause" type="button"></button>
+      <button class="btn" id="sync" type="button">Sync now</button>
     </div>
+    <p class="note sync-note" id="syncNote" role="status"></p>
 
-    <div class="card">
-      <div class="card-title">What this extension does</div>
-      <ul class="caps">
-        <li>
-          <svg viewBox="0 0 24 24" fill="none" stroke="url(#g)" stroke-width="2.4"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a29bfe"/><stop offset="1" stop-color="#00cec9"/></linearGradient></defs><path d="M20 6 9 17l-5-5"/></svg>
-          <span><b>Tracks page visits &amp; time</b> on every site, per tab.</span>
-        </li>
-        <li>
-          <svg viewBox="0 0 24 24" fill="none" stroke="#00cec9" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>
-          <span><b>Records tab switches</b> &amp; in-page navigation.</span>
-        </li>
-        <li>
-          <svg viewBox="0 0 24 24" fill="none" stroke="#00cec9" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>
-          <span><b>Idle-aware</b> — pauses after 2 min idle/lock.</span>
-        </li>
-        <li>
-          <svg viewBox="0 0 24 24" fill="none" stroke="#00cec9" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>
-          <span><b>Works offline</b> — auto-syncs every 5 min.</span>
-        </li>
-        <li>
-          <svg viewBox="0 0 24 24" fill="none" stroke="#00cec9" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>
-          <span><b>Auto-connects</b> your ID to the dashboard.</span>
-        </li>
-      </ul>
-    </div>
+    <a class="btn btn-primary wide" href="https://techtools.cz/tools/magic-extension/app/" target="_blank" rel="noopener">Open dashboard</a>
+  </main>
 
-    <div class="field-label">Your User ID</div>
-    <div class="id-row">
-      <input type="text" id="userId" readonly value="…">
-      <button id="copyBtn" title="Copy to clipboard">Copy</button>
-    </div>
-
-    <a href="https://techtools.cz/tools/magic-extension/" target="_blank" class="btn btn-primary">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 13a9 9 0 0 1 9-9 9 9 0 0 1 9 9"/><path d="M12 13l4-4M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6"/></svg>
-      Open Dashboard
-    </a>
-    <button class="btn btn-secondary" id="syncBtn">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
-      <span id="syncLabel">Sync now</span>
-      <span class="badge" id="pendingBadge">0</span>
-    </button>
-    <div class="sync-sub" id="syncSub">All events synced</div>
-
-    <div class="footer">
-      <span id="version">v1.2.0</span> · <a href="https://techtools.cz/tools/magic-extension/" target="_blank">techtools.cz</a>
-    </div>
-
-  </div>
-  <script src="popup.js"></script>
+  <footer class="foot">
+    <button class="link" id="openOptions" type="button">Settings</button>
+    <span id="version"></span>
+  </footer>
+  <script type="module" src="popup.js"></script>
 </body>
 </html>

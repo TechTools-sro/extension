@@ -1,1 +1,10 @@
 import './sanitize.test.js';
+import './state-machine.test.js';
+import './visits.test.js';
+import './outbox.test.js';
+import './privacy.test.js';
+import './stats.test.js';
+import './consent.test.js';
+import './messages.test.js';
+import './content.test.js';
+import './package.test.js';

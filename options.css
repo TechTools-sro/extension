@@ -1,0 +1,42 @@
+body { min-height: 100vh; padding: var(--gap) clamp(16px, 2.2vw, 40px) 40px; }
+
+.page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: var(--gap); }
+.page-title { flex: 1 1 260px; min-width: 0; }
+.page-head h1 { font-size: clamp(20px, 2vw, 26px); letter-spacing: -.015em; line-height: 1.2; }
+
+.grid { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1400px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.card { min-width: 0; padding: clamp(16px, 1.5vw, 22px); border: 1px solid var(--line); border-radius: var(--radius-big); background: var(--panel); }
+.card h2 { margin-bottom: 8px; font-size: 16px; font-weight: 700; }
+.lead { margin-bottom: 12px; max-width: 72ch; }
+
+@media (min-width: 900px) {
+  .card-sample { grid-column: 1 / -1; }
+}
+@media (min-width: 1400px) {
+  .card-sample { grid-column: span 2; }
+  .card-lists { grid-column: span 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+}
+@media (max-width: 1399px) {
+  .card-lists > div + div { margin-top: 18px; }
+}
+
+.card-sample .wire { font-size: clamp(14px, 1.4vw, 18px); }
+
+.plain { display: grid; gap: 6px; font-size: 14px; color: var(--ink-soft); }
+.plain li { padding-left: 14px; border-left: 2px solid var(--leaves); }
+.plain-never li { border-left-color: var(--stays); }
+
+.id-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.id { flex: 1 1 160px; min-width: 0; min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: var(--radius); background: var(--ground); font-family: var(--mono); font-size: 14px; overflow-wrap: anywhere; }
+#idNote:empty { display: none; }
+#idNote { margin-bottom: 8px; }
+.rotate-help { margin-top: 10px; max-width: 72ch; }
+
+.sync-lines { display: grid; gap: 4px; margin-bottom: 12px; }
+#trackingLine { font-weight: 600; }
+.button-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.page-foot { margin-top: var(--gap); color: var(--ink-faint); font-size: 13px; }
