@@ -382,3 +382,41 @@ test('a page that names itself after load waits for the title, and an untitled o
   await b.advance(5000);
   assert.deepEqual(visits(b, 'never.example').map((r) => r.data.title), ['']);
 });
+
+test('a failed navigation is no visit and the error page earns no time, until the next commit', async () => {
+  const { b, tab } = await browserWithTab();
+  await b.commit(tab.id, 'https://a.example/', { title: 'A' });
+  await b.advance(6000);
+  await b.failNavigation(tab.id, 'https://down.example/reset');
+  await b.advance(30000);
+  await b.fire('alarms.onAlarm', { name: 'mx-heartbeat' });
+  assert.equal(visits(b, 'down.example').length, 0);
+  assert.deepEqual(b.everRows('timeSpent').filter((r) => r.data.domain === 'down.example'), []);
+  assert.equal(b.session.data.liveState.segment, null);
+
+  await b.commit(tab.id, 'https://b.example/', { title: 'B' });
+  await b.advance(6000);
+  assert.equal(visits(b, 'b.example').length, 1);
+  assert.equal(visits(b, 'b.example')[0].data.referrer, 'a.example', 'the page really left');
+  assert.equal(b.session.data.liveState.segment.domain, 'b.example');
+});
+
+test('a failed navigation right after a load keeps the visit of the page it left', async () => {
+  const { b, tab } = await browserWithTab();
+  await b.commit(tab.id, 'https://a.example/', { complete: false });
+  await b.failNavigation(tab.id, 'https://down.example/reset');
+  await b.advance(6000);
+  assert.deepEqual(visits(b).map((r) => r.data.url), ['https://a.example/']);
+});
+
+test('net::ERR_ABORTED (Stop, a 204, a download) keeps tracking the page on screen', async () => {
+  const { b, tab } = await browserWithTab();
+  await b.commit(tab.id, 'https://a.example/', { title: 'A' });
+  await b.advance(6000);
+  await b.failNavigation(tab.id, 'https://a.example/file.zip', 'net::ERR_ABORTED');
+  assert.equal(b.session.data.liveState.segment.domain, 'a.example');
+  await b.advance(5000);
+  await b.activate(b.addTab({ url: 'https://other.example/' }).id);
+  assert.deepEqual(b.everRows('timeSpent').filter((r) => r.data.domain === 'a.example').map((r) => r.data.duration), [11]);
+  assert.equal(b.session.data.liveState.tabs[tab.id].failed, false);
+});
