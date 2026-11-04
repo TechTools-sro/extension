@@ -169,8 +169,24 @@ test('a time segment crossing midnight is split at the next heartbeat', async ()
   await b.commit(tab.id, 'https://late.example/', { title: 'Late' });
   await b.advance(3 * MIN);
   const rows = b.everRows('timeSpent');
-  assert.ok(rows.length >= 1);
-  assert.ok(rows[0].timestamp >= new Date(2026, 10, 5, 0, 0, 0).toISOString());
+  const midnight = new Date(2026, 10, 5, 0, 0, 0).getTime();
+  assert.equal(rows.length, 2);
+  assert.equal(Date.parse(rows[0].timestamp), midnight - 1, 'the old day ends a moment before midnight');
+  assert.equal(rows[0].data.duration, 90);
+  assert.ok(Date.parse(rows[1].timestamp) > midnight);
+  assert.ok(rows[1].data.duration >= 1 && rows[1].data.duration <= 60);
+});
+
+test('a tab switch just after midnight cuts the segment the same way', async () => {
+  const start = new Date(2026, 10, 4, 23, 59, 50).getTime();
+  const b = await startedBrowser({ start });
+  const tab = await b.openTab({ url: 'about:blank', active: true });
+  await b.commit(tab.id, 'https://late.example/', { title: 'Late' });
+  await b.advance(20000);
+  await b.activate(b.addTab({ url: 'https://other.example/' }).id);
+  const rows = b.everRows('timeSpent').filter((row) => row.data.domain === 'late.example');
+  assert.deepEqual(rows.map((row) => row.data.duration), [10, 10]);
+  assert.ok(new Date(rows[0].timestamp).getDate() === 4 && new Date(rows[1].timestamp).getDate() === 5);
 });
 
 test('nothing is counted during pause and nothing before consent', async () => {
