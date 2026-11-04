@@ -431,6 +431,7 @@ test('back and forward are stored as other, on a commit and on a history event, 
   await b.advance(6000);
   await b.commit(tab.id, 'https://a.example/again', { transitionType: 'reload', transitionQualifiers: ['forward_back'], title: 'Again' });
   await b.advance(6000);
+  b.tab(tab.id).url = 'https://a.example/spa';
   await b.fire('webNavigation.onHistoryStateUpdated', { tabId: tab.id, frameId: 0, url: 'https://a.example/spa', transitionType: 'typed', transitionQualifiers: ['forward_back'] });
   await b.advance(6000);
   assert.deepEqual(visits(b).map((r) => r.data.transition), ['typed', 'link', 'other', 'other', 'other']);
