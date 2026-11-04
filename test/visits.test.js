@@ -307,3 +307,30 @@ test('when tabs.onUpdated comes first, the commit still sets the real transition
   assert.equal(rows[0].data.transition, 'typed');
   assert.equal(rows[0].data.navKind, 'full');
 });
+
+test('a page left before it finished loading keeps its visit', async () => {
+  const { b, tab } = await browserWithTab();
+  await b.commit(tab.id, 'https://slow.example/a', { complete: false });
+  await b.advance(1000);
+  await b.commit(tab.id, 'https://next.example/b', { title: 'B' });
+  assert.equal(visits(b, 'slow.example').length, 1);
+  assert.equal(visits(b, 'slow.example')[0].data.url, 'https://slow.example/a');
+  assert.equal(visits(b, 'next.example').length, 1);
+});
+
+test('a page that rewrites its address while loading is still one visit, at the final address', async () => {
+  const { b, tab } = await browserWithTab();
+  await b.commit(tab.id, 'https://spa.example/', { complete: false });
+  await b.advance(500);
+  await b.pushState(tab.id, 'https://spa.example/home');
+  await b.advance(6000);
+  assert.deepEqual(visits(b, 'spa.example').map((row) => row.data.url), ['https://spa.example/home']);
+});
+
+test('a page left for a non-web page before it finished loading keeps its visit', async () => {
+  const { b, tab } = await browserWithTab();
+  await b.commit(tab.id, 'https://slow2.example/a', { complete: false });
+  await b.advance(1000);
+  await b.commit(tab.id, 'chrome://newtab/', { title: 'New Tab' });
+  assert.equal(visits(b, 'slow2.example').length, 1);
+});
