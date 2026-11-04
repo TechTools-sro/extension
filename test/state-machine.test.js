@@ -325,7 +325,7 @@ test('pause: closes the segment, clears state and nothing opened during it is ev
   assert.deepEqual(timeRows(b, 'before.example').map((r) => r.data.duration), [10]);
   const paused = b.session.data.liveState;
   assert.equal(paused.segment, null);
-  assert.deepEqual(paused.tabs, {});
+  for (const info of Object.values(paused.tabs)) assert.deepEqual([info.url, info.title, info.pending], [null, '', null]);
 
   await b.commit(tab.id, 'https://bank.example/secret?acct=1', { title: 'Secret bank' });
   const newTab = await b.openTab({ url: 'https://clinic.example/record', title: 'Clinic record', active: true });
@@ -346,6 +346,28 @@ test('pause: closes the segment, clears state and nothing opened during it is ev
   assert.ok(!sent.includes('bank.example'), 'bank page never leaves the browser');
   assert.ok(!sent.includes('clinic.example'), 'clinic page never leaves the browser');
   assert.ok(!sent.includes('Secret'));
+});
+
+test('pause: resume counts no open tab as a new visit, and a page left during the pause counts again', async () => {
+  const { b, tab } = await browserOn('https://a.example/page', 'A');
+  await b.advance(6000);
+  const other = await b.openTab({ url: 'https://c.example/page', title: 'C', active: true });
+  await b.commit(other.id, 'https://c.example/page', { title: 'C' });
+  await b.advance(6000);
+  const before = b.everRows('pageVisit').length;
+  await b.message({ action: 'setPaused', paused: true });
+  await b.message({ action: 'setPaused', paused: false });
+  await b.advance(3000);
+  await b.activate(tab.id);
+  await b.advance(6000);
+  assert.equal(b.everRows('pageVisit').length, before, 'a tab return is not a visit');
+
+  await b.message({ action: 'setPaused', paused: true });
+  await b.commit(tab.id, 'https://b.example/during', { title: 'During' });
+  await b.message({ action: 'setPaused', paused: false });
+  await b.commit(tab.id, 'https://a.example/page', { title: 'A' });
+  await b.advance(6000);
+  assert.equal(b.everRows('pageVisit').length, before + 1, 'linking back to the first page is a real visit');
 });
 
 test('pause: a page that was already open resumes with a new segment and the pause is not credited', async () => {
