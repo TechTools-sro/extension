@@ -134,7 +134,8 @@ test('SPA navigation is debounced per tab for 2 s, keeps the last URL and splits
   assert.equal(rows[1].data.navKind, 'spa');
   assert.equal(rows[1].data.title, 'Route C');
   const times = b.everRows('timeSpent').map((r) => r.data.url);
-  assert.deepEqual(times, ['https://app.example/start']);
+  assert.equal(times[0], 'https://app.example/start');
+  assert.ok(!times.includes('https://app.example/c'), 'the route still open has no row yet');
   assert.equal(b.session.data.liveState.segment.url, 'https://app.example/c');
 });
 

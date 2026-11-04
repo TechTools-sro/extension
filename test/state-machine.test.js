@@ -424,3 +424,13 @@ test('nothing runs before the boot finished: an event during boot is queued afte
   await b.settle();
   assert.equal(b.session.data.liveState.segment.url, 'https://queued.example/');
 });
+
+test('a refused storage write is kept and goes out with the next one', async () => {
+  const { b } = await browserOn();
+  await b.advance(10000);
+  b.local.rejectWrites = 1;
+  await b.activate(b.addTab({ url: 'https://other.example/' }).id);
+  assert.ok(!(b.local.data.outbox ?? []).some((r) => r.type === 'timeSpent'), 'the refused write stored nothing');
+  await b.fire('alarms.onAlarm', { name: 'mx-heartbeat' });
+  assert.ok(b.local.data.outbox.some((r) => r.type === 'timeSpent' && r.data.domain === 'docs.example.com'));
+});

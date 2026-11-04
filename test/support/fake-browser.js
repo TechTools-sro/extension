@@ -23,6 +23,7 @@ class StorageArea {
   constructor() {
     this.data = {};
     this.accessLevel = null;
+    this.rejectWrites = 0;
   }
   async get(keys) {
     if (keys === null || keys === undefined) return clone(this.data);
@@ -33,6 +34,10 @@ class StorageArea {
     return out;
   }
   async set(items) {
+    if (this.rejectWrites > 0) {
+      this.rejectWrites -= 1;
+      throw new Error('storage write refused');
+    }
     Object.assign(this.data, clone(items));
   }
   async remove(keys) {
@@ -208,6 +213,7 @@ export class FakeBrowser {
         onHistoryStateUpdated: event('webNavigation.onHistoryStateUpdated'),
         onReferenceFragmentUpdated: event('webNavigation.onReferenceFragmentUpdated'),
         onCreatedNavigationTarget: event('webNavigation.onCreatedNavigationTarget'),
+        onErrorOccurred: event('webNavigation.onErrorOccurred'),
       },
     };
     if (browser.grantedPermissions.has('downloads')) {
@@ -269,8 +275,21 @@ export class FakeBrowser {
 
   async fire(name, ...args) {
     if (!this.events) await this.boot();
+    if (this.held) {
+      this.held.push([name, args]);
+      return;
+    }
     this.events[name]?.fire(...args);
     await this.settle();
+  }
+
+  // Queue lag: Chrome's tab state runs ahead of the events the worker has been given. Events raised in `steps` arrive after it.
+  async lagged(steps) {
+    this.held = [];
+    await steps();
+    const held = this.held;
+    this.held = null;
+    for (const [name, args] of held) await this.fire(name, ...args);
   }
 
   async advance(ms) {
@@ -325,7 +344,8 @@ export class FakeBrowser {
   async commit(tabId, url, { transitionType = 'link', transitionQualifiers = [], title = null, complete = true } = {}) {
     const tab = this.tab(tabId);
     tab.url = url;
-    tab.title = '';
+    // Until a page names itself Chrome shows its address as the title, scheme omitted.
+    tab.title = url.replace(/^https?:\/\//, '');
     await this.fire('tabs.onUpdated', tabId, { status: 'loading', url }, clone(tab));
     await this.fire('webNavigation.onCommitted', { tabId, frameId: 0, url, transitionType, transitionQualifiers, timeStamp: this.time, documentLifecycle: 'active' });
     if (title !== null) {
@@ -345,6 +365,18 @@ export class FakeBrowser {
       tab.title = title;
       await this.fire('tabs.onUpdated', tabId, { title }, clone(tab));
     }
+    await this.fire('tabs.onUpdated', tabId, { status: 'complete' }, clone(tab));
+  }
+
+  // As recorded in Chrome: a URL event and the error, never a commit. ERR_ABORTED (Stop, a 204, a download) has no URL event.
+  async failNavigation(tabId, url, error = 'net::ERR_EMPTY_RESPONSE') {
+    const tab = this.tab(tabId);
+    if (error !== 'net::ERR_ABORTED') {
+      tab.url = url;
+      await this.fire('tabs.onUpdated', tabId, { status: 'loading', url }, clone(tab));
+    }
+    await this.fire('webNavigation.onErrorOccurred', { tabId, frameId: 0, url, error });
+    if (error !== 'net::ERR_ABORTED') await this.fire('tabs.onUpdated', tabId, { status: 'complete' }, clone(tab));
   }
 
   async activate(tabId) {
