@@ -475,6 +475,28 @@ test('clock moving backwards produces no negative or giant row', async () => {
   for (const row of b.everRows('timeSpent')) assert.ok(row.data.duration >= 0 && row.data.duration < 60);
 });
 
+test('a clock set back during a read still records the read, closed at the last tick', async () => {
+  const { b } = await browserOn();
+  await b.advance(25 * MIN);
+  b.time -= HOUR;
+  await b.fire('alarms.onAlarm', { name: 'mx-heartbeat' });
+  const total = b.everRows('timeSpent').reduce((sum, row) => sum + row.data.duration, 0);
+  assert.ok(total >= 24 * 60 && total <= 26 * 60, String(total));
+});
+
+test('a clock set back past the oldest kept day does not fail the handlers that count', async () => {
+  const start = Date.UTC(2026, 10, 4, 10, 0, 0);
+  const { b } = await browserOn();
+  for (let day = 0; day < 9; day += 1) {
+    b.time = start + day * 24 * HOUR;
+    await b.fire('alarms.onAlarm', { name: 'mx-heartbeat' });
+  }
+  b.time = start - 60 * 24 * HOUR;
+  const other = b.addTab({ url: 'https://other.example/' });
+  await b.activate(other.id);
+  assert.equal(b.session.data.liveState.segment.domain, 'other.example', 'the tab switch moved the segment');
+});
+
 test('tabs.onReplaced moves the open segment to the new tab id', async () => {
   const { b, tab } = await browserOn();
   await b.advance(5000);

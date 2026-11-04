@@ -394,3 +394,26 @@ test('migrateLegacyQueue rebuilds rows, drops non-web and tab events, strips URL
   assert.ok(rows.every((row) => row.eventId && row.id));
   assert.deepEqual(migrateLegacyQueue(undefined, normalizeSettings({}), makeId), []);
 });
+
+test('a clock moved far forward does not throw the queue away, and a backoff set under a wrong clock ends', async () => {
+  const b = await browserWithRows(3);
+  b.time += 40 * 24 * 60 * 60 * 1000;
+  await b.openTab({ url: 'https://later.example/' });
+  const result = await b.sync();
+  assert.equal(result.ok, true);
+  assert.equal(b.sentRows('pageVisit').filter((row) => row.data.domain.startsWith('q')).length, 3);
+
+  const stuck = await browserWithRows(2);
+  stuck.local.data.syncInfo = { nextAttemptAt: stuck.time + 365 * 24 * 60 * 60 * 1000 };
+  await stuck.restartWorker();
+  await stuck.fire('alarms.onAlarm', { name: 'mx-flush' });
+  await stuck.settle();
+  assert.equal(stuck.sentRows('pageVisit').length, 2, 'the automatic flush runs again');
+
+  const waiting = await browserWithRows(2);
+  waiting.local.data.syncInfo = { nextAttemptAt: waiting.time + 30 * 60 * 1000 };
+  await waiting.restartWorker();
+  await waiting.fire('alarms.onAlarm', { name: 'mx-flush' });
+  await waiting.settle();
+  assert.equal(waiting.sentRows('pageVisit').length, 0, 'a real backoff still holds');
+});
