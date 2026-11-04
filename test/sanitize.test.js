@@ -131,3 +131,19 @@ test('mapTransition covers the contract values', () => {
   const map = { typed: 'typed', link: 'link', reload: 'reload', auto_bookmark: 'bookmark', form_submit: 'form', generated: 'generated', keyword: 'generated', start_page: 'other', auto_subframe: 'other' };
   for (const [from, to] of Object.entries(map)) assert.equal(mapTransition(from), to);
 });
+
+test('cleanTitle drops every form of the address Chrome shows as a title, and keeps real titles', () => {
+  const cases = [
+    ['leak.test:4711/notitle?q=a b&token=SECRET VALUE', 'http://leak.test:4711/notitle?q=a%20b&token=SECRET%20VALUE'],
+    ['secure2.test:8443/notitle?q=a b&token=SECRET VALUE', 'https://secure2.test:8443/notitle?q=a%20b&token=SECRET%20VALUE'],
+    ['münchen.test/notitle?q=a b', 'http://xn--mnchen-3ya.test/notitle?q=a%20b'],
+    ['münchen.test/notitle?q=a b', 'https://xn--mnchen-3ya.test/notitle?q=a%20b'],
+    ['leak.test:4711/notitle?token=café', 'http://leak.test:4711/notitle?token=caf%C3%A9'],
+    ['example.com./x?q=a b', 'https://example.com./x?q=a%20b'],
+    ['127.0.0.1:4711/search?q=a b', 'http://127.0.0.1:4711/search?q=a%20b'],
+  ];
+  for (const [title, url] of cases) assert.equal(cleanTitle(title, url), '', title);
+  assert.equal(cleanTitle('Inbox (3) - user@example.com', 'https://example.com/mail'), 'Inbox (3) - user@example.com');
+  assert.equal(cleanTitle('example.com - the best site', 'https://example.com/'), 'example.com - the best site');
+  assert.equal(cleanTitle('Report 10:30', 'https://example.com/report'), 'Report 10:30');
+});
