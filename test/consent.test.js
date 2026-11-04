@@ -308,3 +308,24 @@ test('a new id leaves queued rows and the day totals with the old id, and an ans
   assert.equal((await c.message({ action: 'status' })).revoked, false);
   assert.equal(c.storedRows().filter((row) => row.owner === first).length, 0);
 });
+
+test('update from 1.x: a queue older than 30 days migrates, and a death after the write does not double it', async () => {
+  const b = new FakeBrowser();
+  const old = new Date(b.time - 60 * 24 * 60 * 60 * 1000).toISOString();
+  const recent = new Date(b.time - 24 * 60 * 60 * 1000).toISOString();
+  Object.assign(b.local.data, {
+    userId: 'user_1716800000000_abc123xyz',
+    pendingSync: [
+      { endpoint: '/visit', timestamp: old, data: { url: 'https://old.example/', domain: 'old.example', title: 'Old' } },
+      { endpoint: '/visit', timestamp: recent, data: { url: 'https://recent.example/', domain: 'recent.example', title: 'Recent' } },
+    ],
+  });
+  const remove = b.local.remove.bind(b.local);
+  b.local.remove = async () => { throw new Error('the worker died'); };
+  await b.boot();
+  b.local.remove = remove;
+  assert.equal(b.storedRows('pageVisit').length, 2);
+  await b.restartWorker();
+  assert.equal(b.storedRows('pageVisit').length, 2, 'the second boot migrates nothing');
+  assert.equal(b.local.data.pendingSync, undefined);
+});
