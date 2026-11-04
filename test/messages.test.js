@@ -146,3 +146,17 @@ test('storage is closed to content scripts', async () => {
   assert.equal(b.local.accessLevel, 'TRUSTED_CONTEXTS');
   assert.equal(b.session.accessLevel, 'TRUSTED_CONTEXTS');
 });
+
+test('the 5 minute brain throttle survives a worker restart', async () => {
+  const b = await startedBrowser();
+  const locks = () => b.requests.filter((r) => r.url === 'https://brain.techtools.cz/lock').length;
+  await b.message({ action: 'brainRevoke', lockUrl: 'https://brain.techtools.cz/lock' }, b.contentSender());
+  await b.message({ action: 'brainRevoke', lockUrl: 'https://brain.techtools.cz/lock' }, b.contentSender());
+  assert.equal(locks(), 1);
+  await b.restartWorker();
+  await b.message({ action: 'brainRevoke', lockUrl: 'https://brain.techtools.cz/lock' }, b.contentSender());
+  assert.equal(locks(), 1);
+  b.time += 5 * 60 * 1000;
+  await b.message({ action: 'brainRevoke', lockUrl: 'https://brain.techtools.cz/lock' }, b.contentSender());
+  assert.equal(locks(), 2);
+});
