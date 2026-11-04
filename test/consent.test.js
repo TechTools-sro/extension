@@ -256,3 +256,17 @@ test('sync wording: every outcome reads true, and a failure is marked', async ()
   assert.equal(formatAgo(0, 3 * 3600000), '3 h ago');
   assert.equal(formatAgo(0, 72 * 3600000), '3 days ago');
 });
+
+test('Start tracking in a stale welcome tab changes no setting and ends no pause', async () => {
+  const b = await startedBrowser();
+  await b.message({ action: 'excludeSite', domain: 'bank.example' });
+  await b.message({ action: 'saveSettings', patch: { domainOnly: true } });
+  await b.message({ action: 'setPaused', paused: true });
+  const reply = await b.consent({ domainOnly: false, sendTitles: true, excludedDomains: [] });
+  assert.equal(reply.ok, true);
+  assert.equal(reply.already, true);
+  const { settings } = await b.message({ action: 'getSettings' });
+  assert.deepEqual(settings.excludedDomains, ['bank.example']);
+  assert.equal(settings.domainOnly, true);
+  assert.equal((await b.message({ action: 'status' })).paused, true);
+});
