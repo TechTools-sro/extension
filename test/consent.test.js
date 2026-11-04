@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FakeBrowser, startedBrowser } from './support/fake-browser.js';
+import { FakeBrowser, okResponse, startedBrowser } from './support/fake-browser.js';
 
 test('fresh install: opens the welcome page and records and sends nothing', async () => {
   const b = new FakeBrowser();
@@ -162,7 +162,7 @@ test('the migration runs once and later boots leave the queue alone', async () =
   assert.equal(b.storedRows('pageVisit').filter((row) => row.data.domain === 'old.example').length, 1);
 });
 
-test('generate a new id: the old one stays out of later envelopes, the bridge offers the new one', async () => {
+test('generate a new id: new rows go under the new one only, the bridge offers the new one', async () => {
   const b = await startedBrowser();
   const before = b.local.data.userId;
   const reply = await b.message({ action: 'rotateId' });
@@ -172,9 +172,14 @@ test('generate a new id: the old one stays out of later envelopes, the bridge of
   assert.ok(!reply.masked.includes(b.local.data.userId));
   const offered = await b.message({ action: 'getUserId' }, b.contentSender());
   assert.equal(offered.userId, b.local.data.userId);
-  await b.openTab({ url: 'https://after.example/' });
+  const tab = await b.openTab({ url: 'about:blank', active: true });
+  await b.commit(tab.id, 'https://after.example/', { title: 'After' });
+  await b.advance(6000);
   await b.sync();
-  assert.ok(b.syncBodies().every((body) => body.userId === b.local.data.userId));
+  const bodies = b.syncBodies();
+  assert.ok(bodies.every((body) => [before, b.local.data.userId].includes(body.userId)));
+  assert.ok(bodies.filter((body) => body.userId === before).every((body) => !JSON.stringify(body).includes('after.example')));
+  assert.ok(bodies.some((body) => body.userId === b.local.data.userId && JSON.stringify(body).includes('after.example')));
 });
 
 test('options show a masked id and hand out the full one only for the copy button', async () => {
@@ -269,4 +274,37 @@ test('Start tracking in a stale welcome tab changes no setting and ends no pause
   assert.deepEqual(settings.excludedDomains, ['bank.example']);
   assert.equal(settings.domainOnly, true);
   assert.equal((await b.message({ action: 'status' })).paused, true);
+});
+
+test('a new id leaves queued rows and the day totals with the old id, and an answer about the old id does not stop the new one', async () => {
+  const b = await startedBrowser();
+  const tab = await b.openTab({ url: 'about:blank', active: true });
+  await b.commit(tab.id, 'https://old.example/page', { title: 'Old' });
+  await b.advance(6000);
+  const oldId = b.local.data.userId;
+  await b.message({ action: 'rotateId' });
+  const newId = b.local.data.userId;
+  assert.notEqual(newId, oldId);
+  await b.commit(tab.id, 'https://new.example/page', { title: 'New' });
+  await b.advance(6000);
+  await b.sync();
+  const bodies = b.syncBodies();
+  const under = (id) => JSON.stringify(bodies.filter((body) => body.userId === id));
+  assert.ok(under(oldId).includes('old.example'));
+  assert.ok(under(oldId).includes('dailyStats'));
+  assert.ok(!under(newId).includes('https://old.example/page'));
+  assert.ok(under(newId).includes('new.example'));
+  for (const body of bodies) assert.ok(body.analytics.every((row) => !('owner' in row)), 'the stamp never leaves');
+
+  const c = await startedBrowser();
+  const page = await c.openTab({ url: 'about:blank', active: true });
+  await c.commit(page.id, 'https://old.example/page', { title: 'Old' });
+  await c.advance(6000);
+  const first = c.local.data.userId;
+  await c.message({ action: 'rotateId' });
+  c.server = (request) => (request.body.userId === first ? okResponse({ success: true, received: 0, revoked: true }) : c.defaultServer(request));
+  await c.sync();
+  assert.notEqual(c.local.data.idRevoked, true);
+  assert.equal((await c.message({ action: 'status' })).revoked, false);
+  assert.equal(c.storedRows().filter((row) => row.owner === first).length, 0);
 });
