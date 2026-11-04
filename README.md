@@ -15,8 +15,10 @@ The extension is not in the Chrome Web Store. It installs as an unpacked extensi
 4. A welcome page opens. It shows what is sent, lets you choose the settings, and nothing is recorded until you press
    **Start tracking**.
 
-To update, unzip over the same folder and press **Reload** on the extension's card. A new folder is a second install, with a
-new id. An update from 1.x keeps your id and keeps tracking without asking again, and leaves the private-network setting off so
+To update, extract the new ZIP into the folder that holds `magic-extension-chrome`, so that its files are replaced, and press
+**Reload** on the extension's card. If you renamed the folder, replace its contents with the contents of the ZIP's
+`magic-extension-chrome` folder. Extracting into the extension's own folder only adds a folder inside it, and Reload then loads the
+old version. A new folder is a second install, with a new id. An update from 1.x keeps your id and keeps tracking without asking again, and leaves the private-network setting off so
 that your stats do not silently change.
 
 ## What is collected
@@ -28,7 +30,7 @@ that your stats do not silently change.
 | Active time | Seconds per page while the window has focus, the computer is not idle or locked, tracking is not paused and the page is trackable |
 | How you got there | `typed`, `link`, `reload`, `bookmark`, `form`, `generated` or `other`, and whether a page sent you on by script |
 | In-page navigation | Single-page app route changes, as the stripped address, debounced 2 s per tab. A fragment change is not recorded |
-| Referring site | Domain only. Only for a followed link or form, from the previous page in the tab or the tab that opened it. Never a private or excluded site |
+| Referring site | Domain only. Only for a followed link or form, from the previous page in the tab or the tab that opened it. Never an excluded site, and never a private one while **Skip private network pages** is on |
 | Audible seconds | Per domain and day. Never titles. A muted tab does not count, and this is kept apart from active time |
 | Tab and window counters | Opened, closed, switched, highest count per day. Numbers only |
 | Idle and locked seconds | Totals per day, measured only while the browser runs |
@@ -51,14 +53,16 @@ throws away when the event arrives. The extension runs no script on any site exc
 - A title can name a product, a person, a video or a search term. Turn titles off if that matters.
 - Time stops 2 minutes after your last input, so a quiet read longer than that stops counting and the last 2 minutes of a
   break can count as active. Audio with no input is not active time.
-- A page in a background tab is sent only when you first look at it. A page you close without looking at it is never sent.
+- A page in a background tab is sent only when you first look at it. A page you close without looking at it is never sent, with one
+  exception: if it played sound, its domain and audible seconds are in the daily sound figures.
 - A page opened during a pause is not sent, even after you resume, until you leave it by a full page load. A route change inside a single-page app is not leaving.
 - While paused, nothing is recorded and nothing is uploaded by itself. Rows recorded before the pause wait for the resume.
   **Sync now** sends them right away.
 - If the account your id is linked to gets closed, the server refuses that id for good. The extension then stops tracking, drops
   what is queued and says so, and offers a new id.
-- Your id works as a key: whoever has it can read your totals for the last 7 days (visits, time, number of sites), but not your
-  page list. The full data is visible only to the TechTools account the id is linked to.
+- Your id works as a key, so treat it like a password. Whoever has it can read its totals for the last 7 days (visits, time, number
+  of sites), can add rows under it and, while no account has linked it, can link it to their own account and open its data. Once
+  it is linked, the full data is visible only to the TechTools account it is linked to.
 - The bridge goes by the document the browser loaded, so a script on another techtools.cz page cannot get your id by rewriting its
   address. That removes the route without a click: a script already running on techtools.cz can still open the real dashboard page
   on a click and be offered the id there. Version 1.4.0 has no such check and cannot be fixed from here.
@@ -66,8 +70,8 @@ throws away when the event arrives. The extension runs no script on any site exc
   while the id is linked to your account.
 - If you uninstall without linking the id to an account, the id is gone with the browser's storage and its data stays on the
   server where you cannot reach it. Link first if you may want to delete it later.
-- For TechTools staff the script on techtools.cz also keeps the login of an internal console in step with the session. It does
-  nothing for other accounts, and it does nothing until you press **Start tracking**.
+- After you press **Start tracking**, the script on techtools.cz asks techtools.cz who is signed in, and every install then calls the
+  lock address of an internal console at brain.techtools.cz, with its cookies for that host. Only a staff account gets unlocked.
 
 ## How it works
 

@@ -50,7 +50,7 @@
     <section class="card">
       <h2>What is never sent</h2>
       <ul class="plain plain-never">
-        <li>Query strings and fragments, where tokens and search terms live</li>
+        <li>Query strings and fragments, where tokens live</li>
         <li>Anything from Incognito</li>
         <li>Local files and other non-web pages</li>
         <li>Private network addresses, while that setting below is on</li>
@@ -59,7 +59,7 @@
         <li>Browser history from before the install</li>
         <li>File names and addresses of downloads</li>
       </ul>
-      <p class="note card-foot">The extension runs code only on techtools.cz, to link this browser to your account. It runs nothing on other sites.</p>
+      <p class="note card-foot">The extension runs code only on techtools.cz, to link this browser to your account. There it also asks who is signed in and calls the lock address of an internal console at brain.techtools.cz, with its cookies for that host. Only a staff account gets unlocked. It runs nothing on other sites.</p>
     </section>
 
     <section class="card card-settings">
@@ -73,7 +73,7 @@
         <label class="toggle">
           <span class="toggle-name">Page titles</span>
           <input type="checkbox" id="sendTitles" checked>
-          <span class="toggle-help">Send the title shown on the tab.</span>
+          <span class="toggle-help">Send the title shown on the tab. Titles can name a product, a person, a video or a search term.</span>
         </label>
         <label class="toggle">
           <span class="toggle-name">Skip private network pages</span>
