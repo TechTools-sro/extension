@@ -34,7 +34,7 @@ function showStarted() {
   const button = byId('start');
   button.disabled = true;
   button.textContent = 'Tracking is on';
-  setNote(byId('startNote'), { text: 'Open the dashboard while signed in and this browser links itself.', tone: 'ok' });
+  setNote(byId('startNote'), { text: 'Open the dashboard while signed in and press Link to connect this browser.', tone: 'ok' });
   byId('dashboard').hidden = false;
 }
 
