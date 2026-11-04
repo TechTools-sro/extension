@@ -204,3 +204,16 @@ test('the exclusion after the last free place is refused, and a listed one still
   assert.equal((await b.message({ action: 'excludeSite', domain: 'site7.example' })).ok, true);
   assert.equal((await b.message({ action: 'getSettings' })).settings.excludedDomains.length, 500);
 });
+
+test('toggling domain-only adds no visit for a page never left', async () => {
+  const b = await startedBrowser();
+  const tab = await b.openTab({ url: 'about:blank', active: true });
+  await b.commit(tab.id, 'https://a.example/page', { title: 'A' });
+  await b.advance(6000);
+  await b.message({ action: 'saveSettings', patch: { domainOnly: true } });
+  await b.advance(6000);
+  await b.message({ action: 'saveSettings', patch: { domainOnly: false } });
+  await b.advance(6000);
+  assert.equal(b.everRows('pageVisit').length, 1);
+  assert.equal(b.session.data.liveState.segment.url, 'https://a.example/page');
+});
