@@ -59,6 +59,9 @@ throws away when the event arrives. The extension runs no script on any site exc
   what is queued and says so, and offers a new id.
 - Your id works as a key: whoever has it can read your totals for the last 7 days (visits, time, number of sites), but not your
   page list. The full data is visible only to the TechTools account the id is linked to.
+- The bridge goes by the document the browser loaded, so a script on another techtools.cz page cannot get your id by rewriting its
+  address. That removes the route without a click: a script already running on techtools.cz can still open the real dashboard page
+  on a click and be offered the id there. Version 1.4.0 has no such check and cannot be fixed from here.
 - The data lives on the TechTools server and has no automatic expiry today. You can export it or delete it on the dashboard
   while the id is linked to your account.
 - If you uninstall without linking the id to an account, the id is gone with the browser's storage and its data stays on the
@@ -82,7 +85,7 @@ at most 200 rows and removes only what the server answered. A 1-minute alarm cap
 | `lib/stats.js` | Daily counters and audible seconds as absolute totals |
 | `lib/settings.js` | Settings, consent, id |
 | `lib/messages.js` | Sender checks: popup and settings actions only from extension pages, id and brain messages only from a techtools.cz content script |
-| `content.js` | Dashboard pairing bridge on `/tools/magic-extension/app` and the staff console sync. Nothing else |
+| `content.js` | Dashboard pairing bridge on `/tools/magic-extension/app` and the console sync. Nothing else |
 
 There is no build step and the extension has no dependencies. `package.json` exists only for the tests.
 

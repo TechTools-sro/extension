@@ -34,7 +34,7 @@ test('fresh install: a reload does not open the welcome page again once consente
 test('before consent the id is not handed out, and Sync now and summary refuse', async () => {
   const b = new FakeBrowser();
   await b.boot();
-  const id = await b.message({ action: 'getUserId' }, b.contentSender());
+  const id = await b.message({ action: 'getUserId' }, await b.openedPageSender());
   assert.deepEqual(id, { ok: false });
   const sync = await b.sync();
   assert.equal(sync.ok, false);
@@ -170,7 +170,7 @@ test('generate a new id: new rows go under the new one only, the bridge offers t
   assert.notEqual(b.local.data.userId, before);
   assert.match(b.local.data.userId, /^user_[0-9a-f]{32}$/);
   assert.ok(!reply.masked.includes(b.local.data.userId));
-  const offered = await b.message({ action: 'getUserId' }, b.contentSender());
+  const offered = await b.message({ action: 'getUserId' }, await b.openedPageSender());
   assert.equal(offered.userId, b.local.data.userId);
   const tab = await b.openTab({ url: 'about:blank', active: true });
   await b.commit(tab.id, 'https://after.example/', { title: 'After' });

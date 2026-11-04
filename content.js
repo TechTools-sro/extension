@@ -19,7 +19,9 @@
   }
 
   function pairingBridge() {
-    var path = window.location.pathname;
+    // The address the document was loaded from: a script on another page can rewrite location before this runs.
+    var loaded = performance.getEntriesByType('navigation')[0];
+    var path = new URL(loaded ? loaded.name : window.location.href).pathname;
     if (path !== PAIRING_PATH && path.indexOf(PAIRING_PATH + '/') !== 0) return;
 
     function offerId() {
@@ -32,7 +34,7 @@
 
     offerId();
     window.addEventListener('message', function (event) {
-      if (event.source !== window || event.origin !== ORIGIN) return;
+      if (!event.isTrusted || event.source !== window || event.origin !== ORIGIN) return;
       if (event.data && event.data.type === 'TRACKTOOLS_DASHBOARD_READY') offerId();
     });
   }

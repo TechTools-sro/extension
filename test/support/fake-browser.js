@@ -61,6 +61,7 @@ export class FakeBrowser {
     this.tabs = [];
     this.windows = [{ id: 1, type: 'normal', focused: true }];
     this.nextTabId = 100;
+    this.nextDocumentId = 1;
     this.idleState = 'active';
     this.alarms = new Map();
     this.alarmCreates = [];
@@ -347,7 +348,9 @@ export class FakeBrowser {
     // Until a page names itself Chrome shows its address as the title, scheme omitted.
     tab.title = url.replace(/^https?:\/\//, '');
     await this.fire('tabs.onUpdated', tabId, { status: 'loading', url }, clone(tab));
-    await this.fire('webNavigation.onCommitted', { tabId, frameId: 0, url, transitionType, transitionQualifiers, timeStamp: this.time, documentLifecycle: 'active' });
+    tab.documentId = `doc-${this.nextDocumentId}`;
+    this.nextDocumentId += 1;
+    await this.fire('webNavigation.onCommitted', { tabId, frameId: 0, parentFrameId: -1, url, documentId: tab.documentId, transitionType, transitionQualifiers, timeStamp: this.time, documentLifecycle: 'active' });
     if (title !== null) {
       tab.title = title;
       await this.fire('tabs.onUpdated', tabId, { title }, clone(tab));
@@ -428,8 +431,15 @@ export class FakeBrowser {
     return { id: RUNTIME_ID, url: `chrome-extension://${RUNTIME_ID}/${path}`, origin: `chrome-extension://${RUNTIME_ID}` };
   }
 
-  contentSender(url = 'https://techtools.cz/tools/magic-extension/app/') {
-    return { id: RUNTIME_ID, url, origin: new URL(url).origin, frameId: 0, tab: { id: 5 } };
+  contentSender(url = 'https://techtools.cz/tools/magic-extension/app/', documentId = undefined) {
+    return { id: RUNTIME_ID, url, origin: new URL(url).origin, frameId: 0, documentId, tab: { id: 5 } };
+  }
+
+  // A real load of the page in a tab of its own, and the sender its content script then has.
+  async openedPageSender(url = 'https://techtools.cz/tools/magic-extension/app/') {
+    const tab = await this.openTab({ url: 'about:blank' });
+    await this.commit(tab.id, url);
+    return this.contentSender(url, tab.documentId);
   }
 
   async consent(settings = {}) {

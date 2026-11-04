@@ -339,7 +339,7 @@ test('revoked: the server refuses a closed account\'s id, so tracking stops and 
   const status = await b.message({ action: 'status' });
   assert.equal(status.revoked, true);
   assert.deepEqual(await b.message({ action: 'summary', range: 'today' }), { ok: false, error: 'revoked' });
-  assert.deepEqual(await b.message({ action: 'getUserId' }, b.contentSender()), { ok: false }, 'the id is no longer offered to the board');
+  assert.deepEqual(await b.message({ action: 'getUserId' }, await b.openedPageSender()), { ok: false }, 'the id is no longer offered to the board');
   await b.restartWorker();
   assert.equal((await b.message({ action: 'status' })).revoked, true, 'it survives a worker restart');
   assert.equal(b.session.data.liveState.segment, null);

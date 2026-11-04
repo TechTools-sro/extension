@@ -75,11 +75,26 @@ test('unknown actions, prototype names and bad shapes get no reply', async () =>
 
 test('getUserId is answered only on the board path', async () => {
   const b = await startedBrowser();
-  const ok = await b.message({ action: 'getUserId' }, b.contentSender());
+  const ok = await b.message({ action: 'getUserId' }, await b.openedPageSender());
   assert.equal(ok.userId, b.local.data.userId);
   for (const url of ['https://techtools.cz/', 'https://techtools.cz/tools/magic-extension/', 'https://techtools.cz/tools/calendar/']) {
-    assert.deepEqual(await b.message({ action: 'getUserId' }, b.contentSender(url)), { ok: false }, url);
+    assert.deepEqual(await b.message({ action: 'getUserId' }, await b.openedPageSender(url)), { ok: false }, url);
   }
+});
+
+test('a page that rewrites its address to the board path with replaceState does not get the id', async () => {
+  const b = await startedBrowser();
+  const other = await b.openedPageSender('https://techtools.cz/tools/some-tool/');
+  const rewritten = { ...other, url: 'https://techtools.cz/tools/magic-extension/app/' };
+  assert.deepEqual(await b.message({ action: 'getUserId' }, rewritten), { ok: false });
+  assert.deepEqual(await b.message({ action: 'getUserId' }, b.contentSender()), { ok: false }, 'no document at all');
+});
+
+test('the board document stays known over a worker restart', async () => {
+  const b = await startedBrowser();
+  const sender = await b.openedPageSender();
+  await b.restartWorker();
+  assert.equal((await b.message({ action: 'getUserId' }, sender)).userId, b.local.data.userId);
 });
 
 test('parseUnlockTicket accepts only the fixed URL with the single k parameter', () => {
