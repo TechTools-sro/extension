@@ -8,7 +8,7 @@ check every claim below.
 
 The extension is not in the Chrome Web Store. It installs as an unpacked extension.
 
-1. Download `magic-extension-chrome-v2.1.0.zip` from the [dashboard page](https://techtools.cz/tools/magic-extension/) and
+1. Download `magic-extension-chrome-v2.1.1.zip` from the [dashboard page](https://techtools.cz/tools/magic-extension/) and
    unzip it to a folder you keep. The browser loads the extension from that folder.
 2. Open `chrome://extensions` (`edge://extensions`, `brave://extensions`) and turn on **Developer mode**.
 3. Press **Load unpacked** and pick the unzipped `magic-extension-chrome` folder.

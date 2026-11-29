@@ -18,7 +18,7 @@ el('cloudMail').textContent = t.mail;
 el('cloudRetry').textContent = t.retry;
 let port, serial = 0, identity, next, loaded = false, interval, generation = 0, checking;
 const pending = new Map();
-let summaryRead;
+let summaryRead, reconnects = 0;
 
 // Show the current website account even when file browsing and analytics are both closed.
 async function accountSummary() {
@@ -186,6 +186,7 @@ function start() {
   port = connection;
   connection.onMessage.addListener(reply => {
     const done = pending.get(reply.seq);
+    if (reply.status === 200 || reply.status === 401) reconnects = 0;
     if (done) { pending.delete(reply.seq); done(reply); }
   });
   connection.onDisconnect.addListener(() => {
@@ -194,6 +195,14 @@ function start() {
     port = null;
     stop();
     unavailable(false);
+    // A suspended worker can disappear while the real toolbar popup stays open.
+    if (reconnects < 3) {
+      const attempt = ++reconnects;
+      const revision = generation;
+      setTimeout(() => {
+        if (generation === revision && card.open && !port && document.hasFocus()) start();
+      }, attempt * 1000);
+    }
   });
   refresh();
   interval = setInterval(refresh, 5000);
@@ -203,6 +212,7 @@ function start() {
 let chosen = false;
 card.addEventListener('toggle', () => {
   chosen = true;
+  reconnects = 0;
   chrome.storage.local.set({ cloudPanelOpen: card.open });
   if (!card.open) stop();
   start();
@@ -211,7 +221,7 @@ chrome.storage.local.get('cloudPanelOpen').then(({ cloudPanelOpen }) => {
   if (!chosen && cloudPanelOpen === true) card.open = true;
 });
 el('cloudMore').addEventListener('click', () => { if (next && identity) list(identity, next, generation); });
-el('cloudRetry').addEventListener('click', () => { stop(); start(); });
+el('cloudRetry').addEventListener('click', () => { reconnects = 0; stop(); start(); });
 document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
 window.addEventListener('blur', stop);
 window.addEventListener('focus', start);
