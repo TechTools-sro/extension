@@ -3,16 +3,19 @@ const card = el('cloud');
 const cs = /^cs\b/i.test(chrome.i18n.getUILanguage());
 const t = cs ? {
   out: 'Odhlášeno', wait: 'Ověřuji účet…', guest: 'Pro soubory se přihlaste ke svému účtu.',
+  premium: 'Získat Premium', locked: 'Pro 5 GB v TechTools Cloud si aktivujte bezplatné Premium.',
   sign: 'Přihlásit se do TechTools', empty: 'Zatím žádné soubory.', offline: 'Úložiště souborů není dostupné.',
   error: 'TechTools Cloud se nepodařilo načíst.', more: 'Další soubory', retry: 'Zkusit znovu', mail: 'Otevřít v Mailu',
   share: 'Sdílet', download: 'Stáhnout', partial: 'Nedokončené nahrávání', limit: 'Paste Share podporuje soubory od 1 B do 250 MiB.'
 } : {
   out: 'Signed out', wait: 'Checking your account…', guest: 'Sign in to see your files.',
+  premium: 'Get Premium', locked: 'Activate free TechTools Premium to get 5 GB in TechTools Cloud.',
   sign: 'Sign in to TechTools', empty: 'No files yet.', offline: 'File storage is unavailable.',
   error: 'Could not load TechTools Cloud.', more: 'More files', retry: 'Try again', mail: 'Open in Mail',
   share: 'Share', download: 'Download', partial: 'Incomplete upload', limit: 'Paste Share supports files from 1 B to 250 MiB.'
 };
 el('cloudSignIn').textContent = t.sign;
+el('cloudPremium').textContent = t.premium;
 el('cloudMore').textContent = t.more;
 el('cloudMail').textContent = t.mail;
 el('cloudRetry').textContent = t.retry;
@@ -46,6 +49,7 @@ function clear() {
   next = null;
   loaded = false;
   el('cloudAccount').textContent = '';
+  el('cloudPremium').hidden = true;
   el('cloudFiles').replaceChildren();
   el('cloudMail').hidden = el('cloudMore').hidden = el('cloudSignIn').hidden = el('cloudRetry').hidden = true;
 }
@@ -128,12 +132,23 @@ async function list(account, cursor, version) {
   const data = await request('files', { account, before: cursor });
   if (version !== generation || account !== identity) return;
   el('cloudMore').disabled = false;
+  if (data.status === 403 && data.code === 'PREMIUM_REQUIRED') {
+    loaded = false;
+    next = null;
+    el('cloudFiles').replaceChildren();
+    el('cloudMore').hidden = el('cloudMail').hidden = true;
+    el('cloudNotice').textContent = t.locked;
+    el('cloudPremium').hidden = false;
+    return;
+  }
   if (data.status !== 200 || !Array.isArray(data.files)) {
     unavailable(data.status === 401);
     if (data.status === 409) queueMicrotask(refresh);
     return;
   }
   loaded = true;
+  el('cloudPremium').hidden = true;
+  el('cloudMail').hidden = false;
   for (const file of data.files) {
     if (Number.isSafeInteger(file.id) && file.id > 0 && typeof file.name === 'string') {
       el('cloudFiles').append(fileRow(file, data.available, account));
@@ -157,7 +172,6 @@ async function refresh() {
       identity = reply.account.id;
     }
     el('cloudAccount').textContent = reply.account.name;
-    el('cloudMail').hidden = false;
     if (!loaded) await list(identity, null, version);
   } finally {
     if (version === generation) checking = false;

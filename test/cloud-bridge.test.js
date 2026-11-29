@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../cloud-bridge.js', import.meta.url), 'utf8');
 const worker = { id: 'test', url: 'chrome-extension://test/background.js' };
-function harness() {
+function harness(fileResponse) {
   let listener;
   const requests = [], downloads = [];
   const win = {}; win.top = win;
@@ -15,6 +15,7 @@ function harness() {
     document: { createElement: () => ({ click() { downloads.push(this.href); } }) },
     fetch: async (path, options) => {
       requests.push([path, options]);
+      if (fileResponse && path.startsWith('/cloud-space-api/files')) return fileResponse;
       return { status: 200, ok: true, json: async () => path.endsWith('/me')
         ? { id: 7, username: 'sample', display_name: 'Sample User', email: 'private', admin: true }
         : { files: [{ id: 9, name: 'sample', size_bytes: 1, complete: true, storage_key: 'private' }], next_before: 9, storage_available: true } };
@@ -43,6 +44,14 @@ test('the popup gets only display identity and current-owner file fields', async
   assert.equal(h.requests[1][1].headers['X-Expected-Account-Id'], '7');
   assert.equal(h.requests[1][1].credentials, 'same-origin');
   assert.equal(h.requests[1][1].cache, 'no-store');
+});
+test('only the file permission response can report that Premium is required', async () => {
+  const read = async response => JSON.parse(JSON.stringify(await harness(response).read({ view: 'files', account: 7 })));
+  const denied = (status, code) => ({ ok: false, status, json: async () => ({ code, error: 'private details' }) });
+  assert.deepEqual(await read(denied(403, 'PREMIUM_REQUIRED')), { status: 403, code: 'PREMIUM_REQUIRED' });
+  assert.deepEqual(await read(denied(403, 'FORBIDDEN')), { status: 403 });
+  assert.deepEqual(await read({ ok: false, status: 403, json: async () => { throw Error('not JSON'); } }), { status: 403 });
+  for (const status of [401, 409, 503]) assert.deepEqual(await read(denied(status, 'PREMIUM_REQUIRED')), { status });
 });
 test('no input can supply a URL or a malformed account, file or cursor', async () => {
   const h = harness();

@@ -24,7 +24,13 @@
       return false;
     }
     fetch(path, options).then(async response => {
-      if (!response.ok) return { status: response.status };
+      if (!response.ok) {
+        if (message.view === 'files' && response.status === 403) {
+          const error = await response.json().catch(() => null);
+          if (error?.code === 'PREMIUM_REQUIRED') return { status: 403, code: 'PREMIUM_REQUIRED' };
+        }
+        return { status: response.status };
+      }
       const data = await response.json();
       if (message.view === 'account') {
         if (!positive(data.id) || typeof data.username !== 'string') return { status: 502 };
