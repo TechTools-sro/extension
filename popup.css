@@ -48,3 +48,9 @@ body { padding: 14px; font-size: 14px; }
 .cloud-file small { display: block; color: var(--ink-soft); }
 .cloud-panel .link { flex: none; }
 .cloud-panel a { min-height: 44px; align-content: center; }
+
+#cloudShare { width: calc(100% - 24px); box-sizing: border-box; margin: auto; padding: 16px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+#cloudShare::backdrop { background: rgb(0 0 0 / .6); }
+#cloudShare h2, #cloudShare p { margin: 0 0 8px; overflow-wrap: anywhere; }
+#cloudShareUrl { box-sizing: border-box; width: 100%; font: inherit; padding: 8px; margin-bottom: 10px; }
+.cloud-share-actions { display: flex; gap: 8px; }

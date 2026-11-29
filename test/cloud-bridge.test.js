@@ -53,6 +53,23 @@ test('only the file permission response can report that Premium is required', as
   assert.deepEqual(await read({ ok: false, status: 403, json: async () => { throw Error('not JSON'); } }), { status: 403 });
   for (const status of [401, 409, 503]) assert.deepEqual(await read(denied(status, 'PREMIUM_REQUIRED')), { status });
 });
+test('Share publishes a one-year link for the expected account and returns only the public URL and expiry', async () => {
+  const url = 'https://techtools.cz/tools/paste-share/view.html?p=unit123', expires = '2027-11-29T21:00:00Z';
+  const response = fields => ({ ok: true, status: 201, json: async () => fields });
+  const h = harness(response({ url, expires_at: expires, owner_token: 'private' }));
+  const result = await h.read({ view: 'share', file: 9, account: 7 });
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), { status: 201, url, expires });
+  const [[path, options]] = h.requests;
+  assert.equal(path, '/cloud-space-api/files/9/share');
+  assert.equal(options.method, 'POST');
+  assert.equal(options.headers['X-Expected-Account-Id'], '7');
+  assert.equal(options.credentials, 'same-origin');
+  assert.equal((await harness(response({ url: 'https://example.test/', expires_at: expires }))
+    .read({ view: 'share', file: 9, account: 7 })).status, 502);
+  assert.equal(await h.read({ view: 'share', file: -1, account: 7 }), null);
+  assert.equal(await h.read({ view: 'share', file: 9 }), null);
+});
+
 test('no input can supply a URL or a malformed account, file or cursor', async () => {
   const h = harness();
   for (const input of [ { view: 'delete' }, { view: 'files', account: 'url' }, { view: 'files', account: 1, before: '/me' },

@@ -2,12 +2,18 @@ const el = id => document.getElementById(id);
 const card = el('cloud');
 const cs = /^cs\b/i.test(chrome.i18n.getUILanguage());
 const t = cs ? {
+  copyLink: 'Kopírovat odkaz', close: 'Zavřít', copied: 'Odkaz zkopírován.', preparing: 'Vytvářím odkaz…',
+  expires: 'Odkaz platí jeden rok, do ', shareError: 'Odkaz se nepodařilo načíst. Zavřete dialog a zkuste to znovu.',
+  selectCopy: 'Odkaz je označený. Zkopírujte ho pomocí Ctrl+C nebo ⌘C.',
   out: 'Odhlášeno', wait: 'Ověřuji účet…', guest: 'Pro soubory se přihlaste ke svému účtu.',
   premium: 'Získat Premium', locked: 'Pro 5 GB v TechTools Cloud si aktivujte bezplatné Premium.',
   sign: 'Přihlásit se do TechTools', empty: 'Zatím žádné soubory.', offline: 'Úložiště souborů není dostupné.',
   error: 'TechTools Cloud se nepodařilo načíst.', more: 'Další soubory', retry: 'Zkusit znovu', mail: 'Otevřít v Mailu',
   share: 'Sdílet', download: 'Stáhnout', partial: 'Nedokončené nahrávání', limit: 'Paste Share podporuje soubory od 1 B do 250 MiB.'
 } : {
+  copyLink: 'Copy link', close: 'Close', copied: 'Link copied.', preparing: 'Creating your link…',
+  expires: 'This link is valid for one year, until ', shareError: 'Could not get the link. Close this dialog and try again.',
+  selectCopy: 'The link is selected. Press Ctrl+C or ⌘C to copy it.',
   out: 'Signed out', wait: 'Checking your account…', guest: 'Sign in to see your files.',
   premium: 'Get Premium', locked: 'Activate free TechTools Premium to get 5 GB in TechTools Cloud.',
   sign: 'Sign in to TechTools', empty: 'No files yet.', offline: 'File storage is unavailable.',
@@ -22,6 +28,55 @@ el('cloudRetry').textContent = t.retry;
 let port, serial = 0, identity, next, loaded = false, interval, generation = 0, checking;
 const pending = new Map();
 let summaryRead, reconnects = 0;
+const shareDialog = el('cloudShare');
+const shareInput = el('cloudShareUrl');
+const shareCopy = el('cloudShareCopy');
+const shareStatus = el('cloudShareStatus');
+let shareRevision = 0;
+shareCopy.textContent = t.copyLink;
+el('cloudShareClose').textContent = t.close;
+el('cloudShareClose').onclick = () => shareDialog.close();
+shareDialog.addEventListener('close', () => {
+  shareRevision++;
+  shareInput.value = '';
+  shareInput.hidden = shareCopy.hidden = true;
+  shareStatus.textContent = el('cloudShareName').textContent = '';
+});
+shareCopy.onclick = async () => {
+  const revision = shareRevision;
+  try {
+    await navigator.clipboard.writeText(shareInput.value);
+    if (revision === shareRevision) shareStatus.textContent = t.copied;
+  } catch {
+    if (revision !== shareRevision) return;
+    shareInput.focus();
+    shareInput.select();
+    shareStatus.textContent = t.selectCopy;
+  }
+};
+
+async function showShare(file, account) {
+  if (shareDialog.open) return;
+  const revision = ++shareRevision;
+  el('cloudShareName').textContent = file.name;
+  shareStatus.textContent = t.preparing;
+  shareInput.value = '';
+  shareInput.hidden = shareCopy.hidden = true;
+  shareDialog.showModal();
+  const reply = await request('share', { account, file: file.id });
+  if (!shareDialog.open || revision !== shareRevision || identity !== account) return;
+  if (reply.status !== 201) {
+    if (reply.status === 401 || reply.status === 409) {
+      clear();
+      await refresh();
+    } else { shareStatus.textContent = t.shareError; }
+    return;
+  }
+  shareInput.value = reply.url;
+  shareStatus.textContent = t.expires + new Intl.DateTimeFormat(cs ? 'cs' : 'en', { dateStyle: 'long' }).format(new Date(reply.expires)) + '.';
+  shareInput.hidden = shareCopy.hidden = false;
+  shareCopy.focus();
+}
 
 // Show the current website account even when file browsing and analytics are both closed.
 async function accountSummary() {
@@ -45,6 +100,7 @@ async function accountSummary() {
 
 
 function clear() {
+  if (shareDialog.open) shareDialog.close();
   identity = null;
   next = null;
   loaded = false;
@@ -121,8 +177,7 @@ function fileRow(file, available, account) {
   if (file.complete && (file.size < 1 || file.size > 262144000)) {
     bytes.textContent += ' · ' + t.limit;
   } else if (file.complete && available) {
-    action(t.share, () => chrome.tabs.create({ url: 'https://techtools.cz/paste-api/cloud-composer#' +
-      new URLSearchParams({ 'cloud-file': String(file.id), account: String(account) }) }));
+    action(t.share, () => showShare(file, account));
   }
   return item;
 }

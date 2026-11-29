@@ -26,6 +26,17 @@
     </div>
   </details>
 
+  <dialog id="cloudShare" aria-labelledby="cloudShareTitle" aria-describedby="cloudShareName">
+    <h2 id="cloudShareTitle">Paste Share</h2>
+    <p id="cloudShareName"></p>
+    <p id="cloudShareStatus" class="note" role="status"></p>
+    <input id="cloudShareUrl" type="url" aria-label="Paste Share URL" readonly hidden>
+    <div class="cloud-share-actions">
+      <button id="cloudShareCopy" type="button" class="btn btn-primary" hidden>Copy link</button>
+      <button id="cloudShareClose" type="button" class="btn" autofocus>Close</button>
+    </div>
+  </dialog>
+
   <section class="setup" id="setup" hidden>
     <h2>Tracking has not started</h2>
     <p class="note">Browsing activity is recorded only after you choose what to share.</p>
