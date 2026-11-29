@@ -1,0 +1,38 @@
+// Read only the website session and one page of Cloud Space metadata in the site's first-party context.
+(() => {
+  if (location.origin !== 'https://techtools.cz' || window.top !== window) return;
+  const positive = value => Number.isSafeInteger(value) && value > 0;
+  chrome.runtime.onMessage.addListener((message, sender, respond) => {
+    if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('background.js') ||
+        sender.tab || message?.type !== 'cloud-read') return false;
+    const options = { credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10000) };
+    let path;
+    if (message.view === 'account') {
+      path = '/shared-auth-api/me';
+    } else if (message.view === 'files' && positive(message.account) && (message.before == null || positive(message.before))) {
+      path = '/cloud-space-api/files' + (message.before ? '?before=' + message.before : '');
+      options.headers = { 'X-Expected-Account-Id': String(message.account) };
+    } else if (message.view === 'download' && positive(message.account) && positive(message.file)) {
+      // Navigation streams large files directly through Chrome's download manager.
+      const link = document.createElement('a');
+      link.href = '/cloud-space-api/files/' + message.file + '/download?expected_account_id=' + message.account;
+      link.download = '';
+      link.click();
+      respond({ status: 202 });
+      return false;
+    } else {
+      return false;
+    }
+    fetch(path, options).then(async response => {
+      if (!response.ok) return { status: response.status };
+      const data = await response.json();
+      if (message.view === 'account') {
+        if (!positive(data.id) || typeof data.username !== 'string') return { status: 502 };
+        return { status: 200, account: { id: data.id, name: data.display_name || data.display || data.username } };
+      }
+      return { status: 200, files: data.files.map(({ id, name, size_bytes, complete }) =>
+        ({ id, name, size: size_bytes, complete })), next: data.next_before, available: data.storage_available };
+    }).then(respond, () => respond({ status: 503 }));
+    return true;
+  });
+})();

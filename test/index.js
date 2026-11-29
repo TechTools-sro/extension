@@ -8,3 +8,4 @@ import './consent.test.js';
 import './messages.test.js';
 import './content.test.js';
 import './package.test.js';
+import './cloud-bridge.test.js';

@@ -20,7 +20,7 @@ const shipped = textFiles.filter((file) => !file.includes(`${path.sep}test${path
 
 test('manifest matches the contract', () => {
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.version, '2.0.0');
+  assert.equal(manifest.version, '2.1.0');
   assert.equal(manifest.incognito, 'not_allowed');
   assert.deepEqual([...manifest.permissions].sort(), ['alarms', 'idle', 'storage', 'tabs', 'webNavigation']);
   assert.deepEqual(manifest.optional_permissions, ['downloads']);

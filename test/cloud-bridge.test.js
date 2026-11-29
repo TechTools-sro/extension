@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+
+const source = readFileSync(new URL('../cloud-bridge.js', import.meta.url), 'utf8');
+const worker = { id: 'test', url: 'chrome-extension://test/background.js' };
+function harness() {
+  let listener;
+  const requests = [], downloads = [];
+  const win = {}; win.top = win;
+  const chrome = { runtime: { id: 'test', getURL: path => 'chrome-extension://test/' + path,
+    onMessage: { addListener: fn => { listener = fn; } } } };
+  vm.runInNewContext(source, { window: win, location: { origin: 'https://techtools.cz' }, chrome, AbortSignal,
+    document: { createElement: () => ({ click() { downloads.push(this.href); } }) },
+    fetch: async (path, options) => {
+      requests.push([path, options]);
+      return { status: 200, ok: true, json: async () => path.endsWith('/me')
+        ? { id: 7, username: 'sample', display_name: 'Sample User', email: 'private', admin: true }
+        : { files: [{ id: 9, name: 'sample', size_bytes: 1, complete: true, storage_key: 'private' }], next_before: 9, storage_available: true } };
+    } });
+  function read(input, sender = worker) {
+    return new Promise(resolve => {
+      if (!listener({ type: 'cloud-read', ...input }, sender, resolve)) resolve(null);
+    });
+  }
+  return { read, requests, downloads };
+}
+test('the Cloud bridge accepts the extension worker only, in its own top frame', async () => {
+  const h = harness();
+  for (const sender of [ { id: 'other', url: worker.url }, { id: 'test', url: 'https://techtools.cz/' },
+    { ...worker, tab: { id: 17 } }, { id: 'test', url: 'chrome-extension://test/options.html' } ]) {
+    assert.equal(await h.read({ view: 'account' }, sender), null);
+  }
+  assert.equal(h.requests.length, 0);
+});
+test('the popup gets only display identity and current-owner file fields', async () => {
+  const h = harness();
+  assert.deepEqual(JSON.parse(JSON.stringify(await h.read({ view: 'account' }))), { status: 200, account: { id: 7, name: 'Sample User' } });
+  const list = await h.read({ view: 'files', account: 7, before: 11 });
+  assert.deepEqual(Object.keys(list.files[0]).sort(), ['id','name','size','complete'].sort());
+  assert.equal(h.requests[1][0], '/cloud-space-api/files?before=11');
+  assert.equal(h.requests[1][1].headers['X-Expected-Account-Id'], '7');
+  assert.equal(h.requests[1][1].credentials, 'same-origin');
+  assert.equal(h.requests[1][1].cache, 'no-store');
+});
+test('no input can supply a URL or a malformed account, file or cursor', async () => {
+  const h = harness();
+  for (const input of [ { view: 'delete' }, { view: 'files', account: 'url' }, { view: 'files', account: 1, before: '/me' },
+    { view: 'download', account: 1, file: 'https://evil.example/' } ]) assert.equal(await h.read(input), null);
+  assert.equal(h.requests.length, 0);
+  assert.equal(h.downloads.length, 0);
+  assert.equal((await h.read({ view: 'download', account: 7, file: 9 })).status, 202);
+  assert.equal(h.downloads[0], '/cloud-space-api/files/9/download?expected_account_id=7');
+});

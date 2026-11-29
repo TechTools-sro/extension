@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Magic Extension - Browser Analytics",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Your own browsing time and habits on your TechTools dashboard. Query strings, Incognito and page content never leave the browser.",
   "minimum_chrome_version": "110",
   "incognito": "not_allowed",
@@ -16,7 +16,7 @@
   "content_scripts": [
     {
       "matches": ["https://techtools.cz/*"],
-      "js": ["content.js"],
+      "js": ["content.js", "cloud-bridge.js"],
       "run_at": "document_idle"
     }
   ],
