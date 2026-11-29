@@ -1,6 +1,6 @@
 {
   "name": "magic-extension-chrome",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "private": true,
   "type": "module",
   "description": "Tooling marker for the node:test suite. The extension itself has no dependencies and no build step.",

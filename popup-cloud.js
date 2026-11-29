@@ -4,12 +4,12 @@ const cs = /^cs\b/i.test(chrome.i18n.getUILanguage());
 const t = cs ? {
   out: 'Odhlášeno', wait: 'Ověřuji účet…', guest: 'Pro soubory se přihlaste ke svému účtu.',
   sign: 'Přihlásit se do TechTools', empty: 'Zatím žádné soubory.', offline: 'Úložiště souborů není dostupné.',
-  error: 'Cloud Space se nepodařilo načíst.', more: 'Další soubory', retry: 'Zkusit znovu', mail: 'Otevřít v Mailu',
+  error: 'TechTools Cloud se nepodařilo načíst.', more: 'Další soubory', retry: 'Zkusit znovu', mail: 'Otevřít v Mailu',
   share: 'Sdílet', download: 'Stáhnout', partial: 'Nedokončené nahrávání', limit: 'Paste Share podporuje soubory od 1 B do 250 MiB.'
 } : {
   out: 'Signed out', wait: 'Checking your account…', guest: 'Sign in to see your files.',
   sign: 'Sign in to TechTools', empty: 'No files yet.', offline: 'File storage is unavailable.',
-  error: 'Could not load Cloud Space.', more: 'More files', retry: 'Try again', mail: 'Open in Mail',
+  error: 'Could not load TechTools Cloud.', more: 'More files', retry: 'Try again', mail: 'Open in Mail',
   share: 'Share', download: 'Download', partial: 'Incomplete upload', limit: 'Paste Share supports files from 1 B to 250 MiB.'
 };
 el('cloudSignIn').textContent = t.sign;

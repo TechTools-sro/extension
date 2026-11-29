@@ -1,4 +1,4 @@
-// Read only the website session and one page of Cloud Space metadata in the site's first-party context.
+// Read only the website session and one page of TechTools Cloud metadata in the site's first-party context.
 (() => {
   if (location.origin !== 'https://techtools.cz' || window.top !== window) return;
   const positive = value => Number.isSafeInteger(value) && value > 0;
