@@ -13,18 +13,26 @@
     <span class="state" id="state" role="status"></span>
   </header>
 
-  <details class="cloud-card" id="cloud">
-    <summary>TechTools Cloud <span id="cloudAccount" class="cloud-account"></span></summary>
-    <div class="cloud-panel">
-      <p id="cloudNotice" class="note" role="status"></p>
-      <ul id="cloudFiles" aria-label="TechTools Cloud"></ul>
-      <button id="cloudMore" class="btn" type="button" hidden>More files</button>
-      <button id="cloudRetry" class="btn" type="button" hidden>Try again</button>
-      <a id="cloudSignIn" class="btn btn-primary" href="https://techtools.cz/?signin=open&amp;return=%2Ftools%2Fmail%2F%23cloud-space" target="_blank" rel="noopener" hidden>Sign in to TechTools</a>
-      <a id="cloudPremium" class="btn btn-primary" href="https://techtools.cz/tools/mail/#cloud-space" target="_blank" rel="noopener" hidden>Get Premium</a>
-      <a id="cloudMail" href="https://techtools.cz/tools/mail/#cloud-space" target="_blank" rel="noopener" hidden>Open in Mail</a>
+  <nav class="tabs" role="tablist" aria-label="Magic Extension">
+    <button type="button" class="tab" id="tabActivity" role="tab" aria-selected="true" aria-controls="activityView" data-tab="activity"><span class="tab-name">Activity</span></button>
+    <button type="button" class="tab" id="tabCloud" role="tab" aria-selected="false" aria-controls="cloudView" data-tab="cloud" tabindex="-1"><span class="tab-name">Cloud</span><span id="cloudAccount" class="tab-account"></span></button>
+  </nav>
+
+  <section class="view cloud-view" id="cloudView" role="tabpanel" aria-labelledby="tabCloud" hidden>
+    <div class="cloud-head">
+      <h2 id="cloudTitle">TechTools Cloud</h2>
+      <a id="cloudMail" class="cloud-mail" href="https://techtools.cz/tools/mail/#cloud-space" target="_blank" rel="noopener" hidden>Open in Mail</a>
     </div>
-  </details>
+    <div class="cloud-scroll">
+      <span class="cloud-hero" id="cloudHero" aria-hidden="true"></span>
+      <p id="cloudNotice" class="note cloud-notice" role="status"></p>
+      <ul id="cloudFiles" class="cloud-list" aria-labelledby="cloudTitle"></ul>
+      <button id="cloudMore" class="btn cloud-wide" type="button" hidden>More files</button>
+      <button id="cloudRetry" class="btn cloud-wide" type="button" hidden>Try again</button>
+      <a id="cloudSignIn" class="btn btn-primary cloud-wide" href="https://techtools.cz/?signin=open&amp;return=%2Ftools%2Fmail%2F%23cloud-space" target="_blank" rel="noopener" hidden>Sign in to TechTools</a>
+      <a id="cloudPremium" class="btn btn-primary cloud-wide" href="https://techtools.cz/tools/mail/#cloud-space" target="_blank" rel="noopener" hidden>Get Premium</a>
+    </div>
+  </section>
 
   <dialog id="cloudShare" aria-labelledby="cloudShareTitle" aria-describedby="cloudShareName">
     <h2 id="cloudShareTitle">Paste Share</h2>
@@ -37,56 +45,58 @@
     </div>
   </dialog>
 
-  <section class="setup" id="setup" hidden>
-    <h2>Tracking has not started</h2>
-    <p class="note">Browsing activity is recorded only after you choose what to share.</p>
-    <button class="btn btn-primary" id="openWelcome" type="button">Review and start</button>
-  </section>
-
-  <section class="setup" id="revoked" hidden>
-    <h2>Tracking stopped</h2>
-    <p class="note" id="revokedText"></p>
-    <button class="btn btn-primary" id="newId" type="button">Generate a new id</button>
-  </section>
-
-  <main id="main" hidden>
-    <div class="range" role="group" aria-label="Period">
-      <button type="button" class="range-btn is-on" data-range="today" aria-pressed="true">Today</button>
-      <button type="button" class="range-btn" data-range="7d" aria-pressed="false">7 days</button>
-    </div>
-
-    <dl class="numbers" id="numbers">
-      <div class="number number-main">
-        <dd id="statTime">-</dd>
-        <dt>Active time</dt>
-      </div>
-      <div class="number">
-        <dd id="statVisits">-</dd>
-        <dt>Page visits</dt>
-      </div>
-      <div class="number">
-        <dd id="statSites">-</dd>
-        <dt>Sites</dt>
-      </div>
-    </dl>
-    <p class="note note-bad" id="statsError" role="status" hidden></p>
-
-    <section class="site" aria-label="Current site">
-      <div class="site-text">
-        <p class="site-name" id="siteName">No web page</p>
-        <p class="note" id="siteState"></p>
-      </div>
-      <button class="btn" id="siteAction" type="button" hidden></button>
+  <div class="view" id="activityView" role="tabpanel" aria-labelledby="tabActivity">
+    <section class="setup" id="setup" hidden>
+      <h2>Tracking has not started</h2>
+      <p class="note">Browsing activity is recorded only after you choose what to share.</p>
+      <button class="btn btn-primary" id="openWelcome" type="button">Review and start</button>
     </section>
 
-    <div class="actions">
-      <button class="btn" id="pause" type="button"></button>
-      <button class="btn" id="sync" type="button">Sync now</button>
-    </div>
-    <p class="note sync-note" id="syncNote" role="status"></p>
+    <section class="setup" id="revoked" hidden>
+      <h2>Tracking stopped</h2>
+      <p class="note" id="revokedText"></p>
+      <button class="btn btn-primary" id="newId" type="button">Generate a new id</button>
+    </section>
 
-    <a class="btn btn-primary wide" href="https://techtools.cz/tools/magic-extension/app/" target="_blank" rel="noopener">Open dashboard</a>
-  </main>
+    <main id="main" hidden>
+      <div class="range" role="group" aria-label="Period">
+        <button type="button" class="range-btn is-on" data-range="today" aria-pressed="true">Today</button>
+        <button type="button" class="range-btn" data-range="7d" aria-pressed="false">7 days</button>
+      </div>
+
+      <dl class="numbers" id="numbers">
+        <div class="number number-main">
+          <dd id="statTime">-</dd>
+          <dt>Active time</dt>
+        </div>
+        <div class="number">
+          <dd id="statVisits">-</dd>
+          <dt>Page visits</dt>
+        </div>
+        <div class="number">
+          <dd id="statSites">-</dd>
+          <dt>Sites</dt>
+        </div>
+      </dl>
+      <p class="note note-bad" id="statsError" role="status" hidden></p>
+
+      <section class="site" aria-label="Current site">
+        <div class="site-text">
+          <p class="site-name" id="siteName">No web page</p>
+          <p class="note" id="siteState"></p>
+        </div>
+        <button class="btn" id="siteAction" type="button" hidden></button>
+      </section>
+
+      <div class="actions">
+        <button class="btn" id="pause" type="button"></button>
+        <button class="btn" id="sync" type="button">Sync now</button>
+      </div>
+      <p class="note sync-note" id="syncNote" role="status"></p>
+
+      <a class="btn btn-primary wide" href="https://techtools.cz/tools/magic-extension/app/" target="_blank" rel="noopener">Open dashboard</a>
+    </main>
+  </div>
 
   <footer class="foot">
     <button class="link" id="openOptions" type="button">Settings</button>

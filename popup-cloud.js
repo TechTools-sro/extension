@@ -1,30 +1,44 @@
+import { icon } from './lib/ui.js';
+import { fileKind, formatDate, formatSize, shareable, splitName, uploadShare } from './lib/cloud-format.js';
+
 const el = id => document.getElementById(id);
-const card = el('cloud');
 const cs = /^cs\b/i.test(chrome.i18n.getUILanguage());
+const locale = cs ? 'cs' : 'en';
+const tabs = [el('tabActivity'), el('tabCloud')];
+let tab = 'activity';
+const active = () => tab === 'cloud';
 const t = cs ? {
   copyLink: 'Kopírovat odkaz', close: 'Zavřít', copied: 'Odkaz zkopírován.', preparing: 'Vytvářím odkaz…',
   expires: 'Odkaz platí jeden rok, do ', shareError: 'Odkaz se nepodařilo načíst. Zavřete dialog a zkuste to znovu.',
   selectCopy: 'Odkaz je označený. Zkopírujte ho pomocí Ctrl+C nebo ⌘C.',
   out: 'Odhlášeno', wait: 'Ověřuji účet…', guest: 'Pro soubory se přihlaste ke svému účtu.',
-  premium: 'Získat Premium', locked: 'Pro 5 GB v TechTools Cloud si aktivujte bezplatné Premium.',
+  premium: 'Získat Premium', locked: 'Pro 5\u00a0GB v TechTools Cloud si aktivujte bezplatné Premium.',
   sign: 'Přihlásit se do TechTools', empty: 'Zatím žádné soubory.', offline: 'Úložiště souborů není dostupné.',
   error: 'TechTools Cloud se nepodařilo načíst.', more: 'Další soubory', retry: 'Zkusit znovu', mail: 'Otevřít v Mailu',
-  share: 'Sdílet', download: 'Stáhnout', partial: 'Nedokončené nahrávání', limit: 'Paste Share podporuje soubory od 1 B do 250 MiB.'
+  share: 'Sdílet', download: 'Stáhnout', partial: 'Nedokončené nahrávání', limit: 'Paste Share podporuje soubory od 1\u00a0B do 250\u00a0MiB.',
+  activity: 'Aktivita', cloud: 'Cloud', partialShort: 'Nedokončeno', of: ' z ', uploaded: 'Nahráno '
 } : {
   copyLink: 'Copy link', close: 'Close', copied: 'Link copied.', preparing: 'Creating your link…',
   expires: 'This link is valid for one year, until ', shareError: 'Could not get the link. Close this dialog and try again.',
   selectCopy: 'The link is selected. Press Ctrl+C or ⌘C to copy it.',
   out: 'Signed out', wait: 'Checking your account…', guest: 'Sign in to see your files.',
-  premium: 'Get Premium', locked: 'Activate free TechTools Premium to get 5 GB in TechTools Cloud.',
+  premium: 'Get Premium', locked: 'Activate free TechTools Premium to get 5\u00a0GB in TechTools Cloud.',
   sign: 'Sign in to TechTools', empty: 'No files yet.', offline: 'File storage is unavailable.',
   error: 'Could not load TechTools Cloud.', more: 'More files', retry: 'Try again', mail: 'Open in Mail',
-  share: 'Share', download: 'Download', partial: 'Incomplete upload', limit: 'Paste Share supports files from 1 B to 250 MiB.'
+  share: 'Share', download: 'Download', partial: 'Incomplete upload', limit: 'Paste Share supports files from 1\u00a0B to 250\u00a0MiB.',
+  activity: 'Activity', cloud: 'Cloud', partialShort: 'Incomplete', of: ' of ', uploaded: 'Uploaded '
 };
 el('cloudSignIn').textContent = t.sign;
 el('cloudPremium').textContent = t.premium;
 el('cloudMore').textContent = t.more;
 el('cloudMail').textContent = t.mail;
+el('cloudMail').append(icon('external'));
 el('cloudRetry').textContent = t.retry;
+el('cloudHero').append(icon('cloud'));
+tabs[0].querySelector('.tab-name').textContent = t.activity;
+tabs[1].querySelector('.tab-name').textContent = t.cloud;
+tabs[0].prepend(icon('activity'));
+tabs[1].prepend(icon('cloud'));
 let port, serial = 0, identity, next, loaded = false, interval, generation = 0, checking;
 const pending = new Map();
 let summaryRead, reconnects = 0;
@@ -55,6 +69,14 @@ shareCopy.onclick = async () => {
   }
 };
 
+function showLimit(file) {
+  if (shareDialog.open) return;
+  shareRevision++;
+  el('cloudShareName').textContent = file.name;
+  shareStatus.textContent = t.limit;
+  shareDialog.showModal();
+}
+
 async function showShare(file, account) {
   if (shareDialog.open) return;
   const revision = ++shareRevision;
@@ -73,14 +95,14 @@ async function showShare(file, account) {
     return;
   }
   shareInput.value = reply.url;
-  shareStatus.textContent = t.expires + new Intl.DateTimeFormat(cs ? 'cs' : 'en', { dateStyle: 'long' }).format(new Date(reply.expires)) + '.';
+  shareStatus.textContent = t.expires + new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(reply.expires)) + '.';
   shareInput.hidden = shareCopy.hidden = false;
   shareCopy.focus();
 }
 
-// Show the current website account even when file browsing and analytics are both closed.
+// Show the current website account on the Cloud tab while the Activity tab is open.
 async function accountSummary() {
-  if (card.open || document.hidden || !document.hasFocus() || summaryRead) return;
+  if (active() || document.hidden || !document.hasFocus() || summaryRead) return;
   const controller = new AbortController();
   summaryRead = controller;
   const timeout = setTimeout(() => controller.abort(), 10000);
@@ -88,7 +110,7 @@ async function accountSummary() {
     const response = await fetch('https://techtools.cz/shared-auth-api/me', { credentials: 'include',
       cache: 'no-store', redirect: 'error', signal: controller.signal });
     const data = response.ok ? await response.json() : null;
-    if (controller !== summaryRead || card.open) return;
+    if (controller !== summaryRead || active()) return;
     el('cloudAccount').textContent = data?.display_name || data?.username || (response.status === 401 ? t.out : '');
   } catch {
     if (controller === summaryRead) el('cloudAccount').textContent = '';
@@ -135,22 +157,57 @@ function unavailable(guest) {
 
 function fileRow(file, available, account) {
   const item = document.createElement('li');
-  const label = document.createElement('span');
-  label.className = 'cloud-file';
-  label.textContent = file.name;
-  const bytes = document.createElement('small');
-  const unit = file.size < 1024 ? 'B' : file.size < 1024 ** 2 ? 'KiB' : 'MiB';
-  const divisor = { B: 1, KiB: 1024, MiB: 1024 ** 2 }[unit];
-  bytes.textContent = file.complete ? new Intl.NumberFormat(cs ? 'cs' : 'en', { maximumFractionDigits: 1 }).format(file.size / divisor) + ' ' + unit : t.partial;
-  label.append(bytes);
-  item.append(label);
-  function action(label, fn) {
+  item.className = 'cloud-row';
+  const kind = document.createElement('span');
+  kind.className = 'cloud-icon kind-' + fileKind(file.name);
+  kind.append(icon(fileKind(file.name)));
+  const text = document.createElement('div');
+  text.className = 'cloud-text';
+  const name = document.createElement('span');
+  name.className = 'cloud-name';
+  name.title = file.name;
+  const { stem, ext } = splitName(file.name);
+  const stemPart = document.createElement('span');
+  stemPart.className = 'cloud-stem';
+  stemPart.textContent = stem;
+  const extPart = document.createElement('span');
+  extPart.className = 'cloud-ext';
+  extPart.textContent = ext;
+  name.append(stemPart, extPart);
+  const meta = document.createElement('span');
+  meta.className = 'cloud-meta';
+  const size = formatSize(file.size, locale);
+  const date = formatDate(file.created, locale);
+  const progress = uploadShare(file);
+  if (file.complete) {
+    meta.textContent = [size, date].filter(Boolean).join(' \u00b7 ');
+  } else {
+    item.classList.add('is-partial');
+    const percent = progress === null ? '' : new Intl.NumberFormat(locale, { style: 'percent' }).format(progress);
+    meta.textContent = t.partialShort + ' \u00b7 ' + (percent ? percent + t.of : '') + size;
+    meta.title = t.partial + (percent ? ' \u00b7 ' + t.uploaded + percent + t.of + size : '');
+  }
+  text.append(name, meta);
+  if (!file.complete && progress !== null) {
+    const bar = document.createElement('span');
+    bar.className = 'cloud-progress';
+    const fill = document.createElement('span');
+    fill.style.width = Math.round(progress * 100) + '%';
+    bar.append(fill);
+    text.append(bar);
+  }
+  item.append(kind, text);
+  const actions = document.createElement('div');
+  actions.className = 'cloud-actions';
+  function action(label, glyph, fn, checked = true) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'link';
-    button.textContent = label;
+    button.className = 'icon-btn';
+    button.title = label;
     button.setAttribute('aria-label', label + ' ' + file.name);
+    button.append(icon(glyph));
     button.addEventListener('click', async () => {
+      if (!checked) { fn(); return; }
       button.disabled = true;
       const version = generation;
       try {
@@ -166,19 +223,23 @@ function fileRow(file, available, account) {
         if (version === generation) el('cloudNotice').textContent = t.error;
       } finally { button.disabled = false; }
     });
-    item.append(button);
+    actions.append(button);
+    return button;
   }
   if (file.complete && available) {
-    action(t.download, async () => {
+    action(t.download, 'download', async () => {
       const result = await request('download', { account, file: file.id });
       if (result.status !== 202 && identity === account) el('cloudNotice').textContent = t.error;
     });
+    if (shareable(file)) {
+      action(t.share, 'share', () => showShare(file, account));
+    } else {
+      const limited = action(t.share, 'share', () => showLimit(file), false);
+      limited.setAttribute('aria-disabled', 'true');
+      limited.title = t.limit;
+    }
   }
-  if (file.complete && (file.size < 1 || file.size > 262144000)) {
-    bytes.textContent += ' · ' + t.limit;
-  } else if (file.complete && available) {
-    action(t.share, () => showShare(file, account));
-  }
+  if (actions.childElementCount) item.append(actions);
   return item;
 }
 
@@ -208,6 +269,9 @@ async function list(account, cursor, version) {
     if (Number.isSafeInteger(file.id) && file.id > 0 && typeof file.name === 'string') {
       el('cloudFiles').append(fileRow(file, data.available, account));
     }
+  }
+  for (const stem of el('cloudFiles').querySelectorAll('.cloud-stem:not(.is-cut)')) {
+    stem.classList.toggle('is-cut', stem.scrollWidth > stem.clientWidth);
   }
   next = data.next;
   el('cloudMore').hidden = !next;
@@ -246,7 +310,7 @@ function stop() {
 }
 
 function start() {
-  if (!card.open) { accountSummary(); return; }
+  if (!active()) { accountSummary(); return; }
   if (document.hidden || port) return;
   summaryRead?.abort();
   summaryRead = null;
@@ -269,7 +333,7 @@ function start() {
       const attempt = ++reconnects;
       const revision = generation;
       setTimeout(() => {
-        if (generation === revision && card.open && !port && document.hasFocus()) start();
+        if (generation === revision && active() && !port && document.hasFocus()) start();
       }, attempt * 1000);
     }
   });
@@ -277,17 +341,46 @@ function start() {
   interval = setInterval(refresh, 5000);
 }
 
-// Remember only the user's choice of panel. Account names and file lists never enter storage.
+function show(name) {
+  tab = name;
+  for (const button of tabs) {
+    const on = button.dataset.tab === name;
+    button.setAttribute('aria-selected', String(on));
+    button.tabIndex = on ? 0 : -1;
+    el(button.getAttribute('aria-controls')).hidden = !on;
+  }
+}
+
+// Remember only the chosen tab. Account names and file lists never enter storage.
 let chosen = false;
-card.addEventListener('toggle', () => {
+function choose(name) {
   chosen = true;
+  if (name === tab) return;
+  show(name);
   reconnects = 0;
-  chrome.storage.local.set({ cloudPanelOpen: card.open });
-  if (!card.open) stop();
+  chrome.storage.local.set({ popupTab: name });
+  chrome.storage.local.remove('cloudPanelOpen');
+  stop();
   start();
-});
-chrome.storage.local.get('cloudPanelOpen').then(({ cloudPanelOpen }) => {
-  if (!chosen && cloudPanelOpen === true) card.open = true;
+}
+for (const button of tabs) {
+  button.addEventListener('click', () => choose(button.dataset.tab));
+  button.addEventListener('keydown', event => {
+    const index = tabs.indexOf(button);
+    const target = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    const nextTab = tabs[(target + tabs.length) % tabs.length];
+    nextTab.focus();
+    choose(nextTab.dataset.tab);
+  });
+}
+chrome.storage.local.get(['popupTab', 'cloudPanelOpen']).then(({ popupTab, cloudPanelOpen }) => {
+  const saved = popupTab === 'cloud' || (popupTab === undefined && cloudPanelOpen === true) ? 'cloud' : 'activity';
+  if (chosen || saved === tab) return;
+  show(saved);
+  stop();
+  start();
 });
 el('cloudMore').addEventListener('click', () => { if (next && identity) list(identity, next, generation); });
 el('cloudRetry').addEventListener('click', () => { reconnects = 0; stop(); start(); });

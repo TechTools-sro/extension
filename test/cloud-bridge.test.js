@@ -18,7 +18,8 @@ function harness(fileResponse) {
       if (fileResponse && path.startsWith('/cloud-space-api/files')) return fileResponse;
       return { status: 200, ok: true, json: async () => path.endsWith('/me')
         ? { id: 7, username: 'sample', display_name: 'Sample User', email: 'private', admin: true }
-        : { files: [{ id: 9, name: 'sample', size_bytes: 1, complete: true, storage_key: 'private' }], next_before: 9, storage_available: true } };
+        : { files: [{ id: 9, name: 'sample', size_bytes: 1, uploaded_bytes: 1, complete: true, created_at: '2026-11-30T09:12:00Z',
+          storage_key: 'private', mime_type: 'text/plain' }], next_before: 9, storage_available: true } };
     } });
   function read(input, sender = worker) {
     return new Promise(resolve => {
@@ -39,7 +40,7 @@ test('the popup gets only display identity and current-owner file fields', async
   const h = harness();
   assert.deepEqual(JSON.parse(JSON.stringify(await h.read({ view: 'account' }))), { status: 200, account: { id: 7, name: 'Sample User' } });
   const list = await h.read({ view: 'files', account: 7, before: 11 });
-  assert.deepEqual(Object.keys(list.files[0]).sort(), ['id','name','size','complete'].sort());
+  assert.deepEqual(JSON.parse(JSON.stringify(list.files[0])), { id: 9, name: 'sample', size: 1, uploaded: 1, complete: true, created: '2026-11-30T09:12:00Z' });
   assert.equal(h.requests[1][0], '/cloud-space-api/files?before=11');
   assert.equal(h.requests[1][1].headers['X-Expected-Account-Id'], '7');
   assert.equal(h.requests[1][1].credentials, 'same-origin');

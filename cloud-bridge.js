@@ -47,8 +47,9 @@
         if (!positive(data.id) || typeof data.username !== 'string') return { status: 502 };
         return { status: 200, account: { id: data.id, name: data.display_name || data.display || data.username } };
       }
-      return { status: 200, files: data.files.map(({ id, name, size_bytes, complete }) =>
-        ({ id, name, size: size_bytes, complete })), next: data.next_before, available: data.storage_available };
+      return { status: 200, files: data.files.map(({ id, name, size_bytes, uploaded_bytes, complete, created_at }) =>
+        ({ id, name, size: size_bytes, uploaded: uploaded_bytes, complete, created: created_at })),
+      next: data.next_before, available: data.storage_available };
     }).then(respond, () => respond({ status: 503 }));
     return true;
   });

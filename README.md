@@ -8,7 +8,7 @@ check every claim below.
 
 The extension is not in the Chrome Web Store. It installs as an unpacked extension.
 
-1. Download `magic-extension-chrome-v2.1.4.zip` from the [dashboard page](https://techtools.cz/tools/magic-extension/) and
+1. Download `magic-extension-chrome-v2.1.5.zip` from the [dashboard page](https://techtools.cz/tools/magic-extension/) and
    unzip it to a folder you keep. The browser loads the extension from that folder.
 2. Open `chrome://extensions` (`edge://extensions`, `brave://extensions`) and turn on **Developer mode**.
 3. Press **Load unpacked** and pick the unzipped `magic-extension-chrome` folder.
@@ -23,9 +23,9 @@ that your stats do not silently change.
 
 ## TechTools Cloud and your TechTools account
 
-The popup shows the account signed in on techtools.cz in this browser profile. If your account needs Premium, **Get Premium** opens TechTools Mail to activate your free lifetime 5 GB with your name and phone number. With Premium, expand **TechTools Cloud** to browse and download your files, including additional pages. **Share** creates a one-year Paste Share link to a copy of a completed file from 1 byte to 250 MiB. Copy the link in the popup. Uploads and file management are in **Open in Mail**.
+The popup shows the account signed in on techtools.cz in this browser profile. If your account needs Premium, **Get Premium** opens TechTools Mail to activate your free lifetime 5 GB with your name and phone number. With Premium, open the **Cloud** tab to browse and download your files, including additional pages. Each file shows its type, size and upload date, and an incomplete upload shows its progress. **Share** creates a one-year Paste Share link to a copy of a completed file from 1 byte to 250 MiB. Copy the link in the popup. Uploads and file management are in **Open in Mail**.
 
-TechTools Cloud works when activity tracking is off. The open popup refreshes the session and drops its file list on sign-out, account switch or loss of focus. Only the open/closed panel preference is saved. Downloads go straight from TechTools to the browser. If no TechTools tab is open, the extension uses a temporary background tab on techtools.cz for the first-party file API and closes it when the panel closes. Linking a browsing-history source is a separate choice on the dashboard.
+TechTools Cloud works when activity tracking is off. The open popup refreshes the session and drops its file list on sign-out, account switch or loss of focus. Only the chosen tab (Activity or Cloud) is saved. Downloads go straight from TechTools to the browser. If no TechTools tab is open, the extension uses a temporary background tab on techtools.cz for the first-party file API and closes it when you leave the Cloud tab or close the popup. Linking a browsing-history source is a separate choice on the dashboard.
 
 ## What is collected
 
