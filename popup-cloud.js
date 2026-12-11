@@ -1,6 +1,6 @@
 import { icon } from './lib/ui.js';
 import { locale, strings } from './lib/i18n.js';
-import { cloudDownloadUrl, pasteShareUrl } from './lib/links.js';
+import { cloudDownloadUrl, cloudFolderDownloadUrl, pasteShareUrl } from './lib/links.js';
 import { fileKind, formatDate, formatSize, shareable, splitName, uploadShare } from './lib/cloud-format.js';
 import { readAccount, readFiles } from './lib/cloud-api.js';
 import { queueFiles } from './lib/drop-queue.js';
@@ -15,7 +15,9 @@ const t = strings({
   error: 'Could not load TechTools Cloud.', more: 'More files', retry: 'Try again', mail: 'Open in Mail',
   share: 'Share', download: 'Download', partial: 'Incomplete upload', limit: 'Paste Share supports files from 1 B to 250 MiB.',
   partialShort: 'Incomplete', of: ' of ', uploaded: 'Uploaded ', changed: 'The signed-in account changed. The list was reloaded.',
-  dropHere: 'Drop files here to upload to TechTools Cloud', choose: 'Choose files', clear: 'Dismiss failed',
+  dropHere: 'Drop files here to upload to TechTools Cloud', dropTo: 'Drop files here. They go to ', choose: 'Choose files',
+  fast: 'Fast storage', slow: 'Slow storage', root: 'Cloud', folderEmpty: 'This folder is empty.', storageEmpty: 'Nothing in this storage yet.',
+  openFolder: 'Open folder', zip: 'Download as ZIP', otherTier: n => `${n} more ${n === 1 ? 'file is' : 'files are'} here in the other storage`, of2: ' of ', clear: 'Dismiss failed',
   waiting: 'Waiting', failed: 'Not uploaded', retry: 'Try again', dismiss: 'Remove', newBadge: 'New',
   uploadingTitle: (n, all) => `Uploading ${n} of ${all}`, failedTitle: n => (n === 1 ? '1 file was not uploaded' : `${n} files were not uploaded`),
   left: 'left', toastOne: name => `Uploaded: ${name}`, toastMany: n => `${n} files uploaded`,
@@ -37,7 +39,9 @@ const t = strings({
   error: 'TechTools Cloud se nepodařilo načíst.', more: 'Další soubory', retry: 'Zkusit znovu', mail: 'Otevřít v Mailu',
   share: 'Sdílet', download: 'Stáhnout', partial: 'Nedokončené nahrávání', limit: 'Paste Share podporuje soubory od 1 B do 250 MiB.',
   partialShort: 'Nedokončeno', of: ' z ', uploaded: 'Nahráno ', changed: 'Přihlášený účet se změnil. Seznam byl znovu načten.',
-  dropHere: 'Přetáhněte soubory sem a nahrají se do TechTools Cloud', choose: 'Vybrat soubory', clear: 'Zavřít chyby',
+  dropHere: 'Přetáhněte soubory sem a nahrají se do TechTools Cloud', dropTo: 'Přetáhněte soubory sem. Nahrají se do: ', choose: 'Vybrat soubory',
+  fast: 'Rychlé úložiště', slow: 'Pomalé úložiště', root: 'Cloud', folderEmpty: 'Tahle složka je prázdná.', storageEmpty: 'V tomhle úložišti zatím nic není.',
+  openFolder: 'Otevřít složku', zip: 'Stáhnout jako ZIP', otherTier: n => `V druhém úložišti ${n === 1 ? 'je tu ještě 1 soubor' : n < 5 ? `jsou tu ještě ${n} soubory` : `je tu ještě ${n} souborů`}`, of2: ' z ', clear: 'Zavřít chyby',
   waiting: 'Čeká', failed: 'Nenahráno', retry: 'Zkusit znovu', dismiss: 'Odebrat', newBadge: 'Nový',
   uploadingTitle: (n, all) => `Nahrávám ${n} z ${all}`, failedTitle: n => (n === 1 ? '1 soubor se nenahrál' : n < 5 ? `${n} soubory se nenahrály` : `${n} souborů se nenahrálo`),
   left: 'zbývá', toastOne: name => `Nahráno: ${name}`, toastMany: n => (n < 5 ? `Nahrány ${n} soubory` : `Nahráno ${n} souborů`),
@@ -65,6 +69,8 @@ el('cloudHero').append(icon('cloud'));
 
 // Account names and file lists live in this page only, for as long as the popup is open.
 let identity = null, next = null, loaded = false, generation = 0, visible = false;
+// Where the list is: one storage and one folder in it (null = its root). Uploads go there too.
+let place = { tier: 'fast', folder: null }, placeName = [], placeToken = 0;
 const shareDialog = el('cloudShare');
 const shareInput = el('cloudShareUrl');
 const shareCopy = el('cloudShareCopy');
@@ -166,7 +172,9 @@ function reset() {
   el('cloudAccount').textContent = '';
   el('cloudPremium').hidden = true;
   el('cloudFiles').replaceChildren();
-  el('cloudMail').hidden = el('cloudMore').hidden = el('cloudSignIn').hidden = el('cloudRetry').hidden = el('cloudDrop').hidden = true;
+  el('cloudMail').hidden = el('cloudMore').hidden = el('cloudSignIn').hidden = el('cloudRetry').hidden = el('cloudDrop').hidden = el('cloudPlaces').hidden = el('cloudOther').hidden = true;
+  place = { tier: 'fast', folder: null };
+  placeName = [];
 }
 
 function unavailable(guest) {
@@ -254,16 +262,106 @@ function fileRow(file, available, account) {
   return item;
 }
 
+function folderRow(folder, account) {
+  const item = document.createElement('li');
+  item.className = 'cloud-row is-folder';
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.className = 'folder-open';
+  open.setAttribute('aria-label', t.openFolder + ' ' + folder.name);
+  const kind = document.createElement('span');
+  kind.className = 'cloud-icon kind-folder';
+  kind.append(icon('folder'));
+  const name = document.createElement('span');
+  name.className = 'cloud-name';
+  const stem = document.createElement('span');
+  stem.className = 'cloud-stem';
+  stem.textContent = name.title = folder.name;
+  name.append(stem);
+  open.append(kind, name, icon('chevron'));
+  open.addEventListener('click', () => go({ tier: place.tier, folder: folder.id }));
+  item.append(open);
+  const actions = document.createElement('div');
+  actions.className = 'cloud-actions';
+  const zip = document.createElement('button');
+  zip.type = 'button';
+  zip.className = 'icon-btn';
+  zip.title = t.zip;
+  zip.setAttribute('aria-label', t.zip + ' ' + folder.name);
+  zip.append(icon('download'));
+  zip.addEventListener('click', () => {
+    const url = cloudFolderDownloadUrl(folder.id, account);
+    if (url) chrome.tabs.create({ url, active: false }).catch(() => { el('cloudNotice').textContent = t.error; });
+  });
+  actions.append(zip);
+  item.append(actions);
+  return item;
+}
+
+function tierButton(tier, storage) {
+  const button = el(tier === 'fast' ? 'tierFast' : 'tierSlow');
+  button.setAttribute('aria-pressed', String(place.tier === tier));
+  const glyph = document.createElement('span');
+  glyph.className = 'tier-icon';
+  glyph.append(icon(tier === 'fast' ? 'bolt' : 'disk'));
+  const name = document.createElement('span');
+  name.className = 'tier-name';
+  name.textContent = t[tier];
+  const use = document.createElement('span');
+  use.className = 'tier-use';
+  if (storage && storage.quota > 0) {
+    const meter = document.createElement('span');
+    meter.className = 'tier-meter';
+    const fill = document.createElement('span');
+    fill.style.width = Math.min(100, (storage.used / storage.quota) * 100).toFixed(1) + '%';
+    meter.append(fill);
+    use.append(document.createTextNode(formatSize(storage.used, locale) + t.of2 + formatSize(storage.quota, locale)), meter);
+  }
+  button.replaceChildren(glyph, name, use);
+}
+
+function crumbs(path) {
+  const nav = el('cloudCrumbs');
+  const parts = [{ id: null, name: t.root + ' · ' + t[place.tier] }, ...path];
+  nav.replaceChildren();
+  parts.forEach((part, index) => {
+    if (index) nav.append(icon('chevron'));
+    if (index === parts.length - 1) {
+      const here = document.createElement('span');
+      here.setAttribute('aria-current', 'page');
+      here.textContent = part.name;
+      nav.append(here);
+    } else {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = part.name;
+      button.addEventListener('click', () => go({ tier: place.tier, folder: part.id }));
+      nav.append(button);
+    }
+  });
+  placeName = parts.map(part => part.name);
+  el('cloudDropText').textContent = t.dropTo + [t[place.tier], ...path.map(part => part.name)].join(' › ');
+}
+
+function go(target) {
+  place = { tier: target.tier === 'slow' ? 'slow' : 'fast', folder: Number.isSafeInteger(target.folder) ? target.folder : null };
+  next = null;
+  el('cloudFiles').classList.add('is-loading');
+  if (identity) list(identity, null, generation, true);
+}
+
 async function list(account, cursor, version, replace = false) {
   el('cloudMore').disabled = true;
-  const data = await readFiles(account, cursor);
-  if (version !== generation || account !== identity) return;
+  const token = ++placeToken;
+  const data = await readFiles(account, cursor, place);
+  if (version !== generation || account !== identity || token !== placeToken) return;
   el('cloudMore').disabled = false;
+  el('cloudFiles').classList.remove('is-loading');
   if (data.status === 403 && data.code === 'PREMIUM_REQUIRED') {
     loaded = false;
     next = null;
     el('cloudFiles').replaceChildren();
-    el('cloudMore').hidden = el('cloudMail').hidden = true;
+    el('cloudMore').hidden = el('cloudMail').hidden = el('cloudPlaces').hidden = true;
     el('cloudNotice').textContent = t.locked;
     el('cloudPremium').hidden = false;
     return;
@@ -274,21 +372,35 @@ async function list(account, cursor, version, replace = false) {
     queueMicrotask(refresh);
     return;
   }
+  if (data.status === 404 && place.folder) { go({ tier: place.tier, folder: null }); return; }
   if (data.status !== 200) { unavailable(false); return; }
   loaded = true;
   el('cloudPremium').hidden = true;
   el('cloudMail').hidden = false;
+  el('cloudPlaces').hidden = false;
   el('cloudDrop').hidden = !data.available;
-  const rows = data.files.map(file => fileRow(file, data.available, account));
-  if (replace) el('cloudFiles').replaceChildren(...rows); else el('cloudFiles').append(...rows);
-  markNew();
+  tierButton('fast', data.storages.fast);
+  tierButton('slow', data.storages.slow);
+  const first = !cursor;
+  if (first) crumbs(data.path);
+  const rows = [...(first ? data.folders.map(folder => folderRow(folder, account)) : []),
+    ...data.files.map(file => fileRow(file, data.available, account))];
+  if (replace || first) el('cloudFiles').replaceChildren(...rows); else el('cloudFiles').append(...rows);
   for (const stem of el('cloudFiles').querySelectorAll('.cloud-stem:not(.is-cut)')) {
     stem.classList.toggle('is-cut', stem.scrollWidth > stem.clientWidth);
   }
+  markNew();
   next = data.next;
   el('cloudMore').hidden = !next;
-  el('cloudNotice').textContent = !data.available ? t.offline : el('cloudFiles').childElementCount ? '' : t.empty;
+  el('cloudOther').hidden = !(first && data.otherTierFiles);
+  if (first && data.otherTierFiles) el('cloudOther').textContent = t.otherTier(data.otherTierFiles);
+  el('cloudNotice').textContent = !data.available ? t.offline : el('cloudFiles').childElementCount ? '' : (place.folder ? t.folderEmpty : t.storageEmpty);
 }
+
+for (const button of [el('tierFast'), el('tierSlow')]) {
+  button.addEventListener('click', () => { if (button.dataset.tier !== place.tier) go({ tier: button.dataset.tier, folder: null }); });
+}
+el('cloudOther').addEventListener('click', () => go({ tier: place.tier === 'fast' ? 'slow' : 'fast', folder: place.folder }));
 
 let checking = false;
 async function refresh() {
@@ -485,7 +597,7 @@ async function upload(files) {
   const list = [...files].filter(file => file instanceof File);
   if (!list.length) return;
   try {
-    await queueFiles(list);
+    await queueFiles(list, place);
   } catch {
     el('cloudNotice').textContent = t.queueError;
     return;

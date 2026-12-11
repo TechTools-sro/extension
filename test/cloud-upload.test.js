@@ -65,7 +65,7 @@ test('base64 survives every byte value and large buffers', () => {
 test('the popup only queues files and watches progress: it never writes to techtools.cz itself', () => {
   const popup = read('popup-cloud.js');
   assert.match(popup, /chrome\.runtime\.connect\(\{ name: 'tt-cloud-upload' \}\)/);
-  assert.match(popup, /await queueFiles\(list\)/);
+  assert.match(popup, /await queueFiles\(list, place\)/);
   assert.ok(!/fetch\(/.test(popup));
   assert.match(read('popup.js'), /cloudPanel\.upload\(files\)/);
   assert.match(read('popup.html'), /<input id="cloudInput" type="file" multiple hidden>/);

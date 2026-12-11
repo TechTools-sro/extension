@@ -112,3 +112,18 @@ test('the account answer keeps only id and display name, the file list only the 
   assert.equal(shapeFiles({ files: [] }).available, true);
   assert.equal(shapeFiles({ nope: 1 }), null);
 });
+
+test('a level of one storage keeps its folders, path and usage, and nothing else', async () => {
+  const level = shapeFiles({ files: [], storage_available: true, tier: 'slow', other_tier_files: 3,
+    folders: [{ id: 5, name: 'Faktury', tier: 'slow', parent_id: null, secret: 'x' }, { id: 0, name: 'bad' }, { id: 6 }],
+    path: [{ id: 5, name: 'Faktury', tier: 'slow' }],
+    storages: { fast: { used_bytes: 10, reserved_bytes: 5, quota_bytes: 100, available: true }, slow: { used_bytes: 'x', quota_bytes: 1000, available: false } } });
+  assert.deepEqual(level.folders, [{ id: 5, name: 'Faktury' }]);
+  assert.deepEqual(level.path, [{ id: 5, name: 'Faktury' }]);
+  assert.deepEqual(level.storages, { fast: { used: 15, quota: 100, available: true }, slow: { used: 0, quota: 1000, available: false } });
+  assert.equal(level.tier, 'slow');
+  assert.equal(level.otherTierFiles, 3);
+  const { cloudFolderDownloadUrl } = await import('../lib/links.js');
+  assert.equal(cloudFolderDownloadUrl(5, 7), 'https://techtools.cz/cloud-space-api/folders/5/download?expected_account_id=7');
+  assert.equal(cloudFolderDownloadUrl('5/../x', 7), null);
+});

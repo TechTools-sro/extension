@@ -95,6 +95,10 @@ test('a reservation posts JSON for the expected account and returns only the upl
   assert.equal(options.headers['Content-Type'], 'application/json');
   assert.equal(options.headers['X-Expected-Account-Id'], '7');
   assert.deepEqual(JSON.parse(options.body), { name: 'a.pdf', size_bytes: 6, upload_key: key });
+  await h.send({ type: 'cloud-reserve', account: 7, name: 'a.pdf', size: 6, key, tier: 'slow', folder: 12 });
+  assert.deepEqual(JSON.parse(h.requests[1][1].body), { name: 'a.pdf', size_bytes: 6, upload_key: key, tier: 'slow', folder_id: 12 });
+  assert.equal(await h.send({ type: 'cloud-reserve', account: 7, name: 'a.pdf', size: 6, key, tier: 'cold' }), null);
+  assert.equal(await h.send({ type: 'cloud-reserve', account: 7, name: 'a.pdf', size: 6, key, folder: '12/../1' }), null);
 });
 
 test('a chunk is decoded and sent as bytes to the offset, and a refusal returns only status and code', async () => {

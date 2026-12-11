@@ -51,9 +51,9 @@ number and a flag are stored. The first answer that says you are signed out clea
 
 ## TechTools Cloud
 
-The popup shows the account signed in on techtools.cz in this browser profile. If your account needs Premium, **Get Premium** opens TechTools Mail to activate your free lifetime 5 GB with your name and phone number. With Premium, open the **Cloud** tab to browse and download your files, including additional pages. Each file shows its type, size and upload date, and an incomplete upload shows its progress. **Share** creates a one-year Paste Share link to a copy of a completed file from 1 byte to 250 MiB. Copy the link in the popup. Folders and file management are in **Open in Mail**.
+The popup shows the account signed in on techtools.cz in this browser profile. If your account needs Premium, **Get Premium** opens TechTools Mail to activate your free lifetime 5 GB with your name and phone number. With Premium, open the **Cloud** tab to browse your files the way TechTools Mail shows them: switch between the **Fast** and the **Slow** storage (each shows how much of it is used), open folders, go back through the path above the list, download a file, or a whole folder as a ZIP, including additional pages. Each file shows its type, size and upload date, and an incomplete upload shows its progress. **Share** creates a one-year Paste Share link to a copy of a completed file from 1 byte to 250 MiB. Copy the link in the popup. Folders and file management are in **Open in Mail**.
 
-**Upload** right in the popup: drag files onto it, or press **Choose files** in the Cloud tab. The popup switches to
+**Upload** right in the popup, into the storage and folder that is open: drag files onto it, or press **Choose files** in the Cloud tab. The popup switches to
 the Cloud tab and an upload card shows "Uploading 1 of 3", the bytes sent, the speed, the time left and the total percent,
 with each file's own bar below. The upload runs in the extension's background worker, so it goes on when the popup closes,
 and the popup shows where it got the next time you open it. A finished file leaves the card, a short note says it was

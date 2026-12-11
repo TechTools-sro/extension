@@ -59,6 +59,13 @@
       </div>
       <a id="cloudMail" class="cloud-mail" href="https://techtools.cz/tools/mail/#cloud-space" target="_blank" rel="noopener" hidden>Open in Mail</a>
     </div>
+    <div id="cloudPlaces" class="cloud-places" hidden>
+      <div class="tier-switch" role="group" aria-label="Storage">
+        <button id="tierFast" class="tier" type="button" data-tier="fast" aria-pressed="true"></button>
+        <button id="tierSlow" class="tier" type="button" data-tier="slow" aria-pressed="false"></button>
+      </div>
+      <nav id="cloudCrumbs" class="crumbs" aria-label="Folder"></nav>
+    </div>
     <div class="cloud-scroll">
       <span class="cloud-hero" id="cloudHero" aria-hidden="true"></span>
       <p id="cloudNotice" class="note cloud-notice" role="status"></p>
@@ -82,6 +89,7 @@
         <button id="cloudUploadClear" class="link up-clear" type="button" hidden>Dismiss failed</button>
       </section>
       <ul id="cloudFiles" class="cloud-list" aria-labelledby="cloudTitle"></ul>
+      <button id="cloudOther" class="link cloud-other" type="button" hidden></button>
       <button id="cloudMore" class="btn cloud-wide" type="button" hidden>More files</button>
       <button id="cloudRetry" class="btn cloud-wide" type="button" hidden>Try again</button>
       <a id="cloudSignIn" class="btn btn-primary cloud-wide" href="https://techtools.cz/?signin=open&amp;return=%2Ftools%2Fmail%2F%23cloud-space" target="_blank" rel="noopener" hidden>Sign in to TechTools</a>

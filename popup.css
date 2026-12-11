@@ -180,3 +180,31 @@ body.is-dragging .cloud-drop { border-color: var(--accent); background: var(--ra
 @keyframes up-rise { from { opacity: 0; transform: translate(-50%, 8px); } }
 @keyframes up-flash { 0%, 30% { background: rgb(76 214 174 / .22); } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .up-card *, .cloud-row.is-new, .up-toast { animation: none !important; transition: none !important; } }
+
+.cloud-places { display: grid; flex: none; gap: 8px; margin-bottom: 10px; }
+.tier-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tier { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 10px; min-height: 58px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink-soft); text-align: left; cursor: pointer; }
+.tier:hover { border-color: var(--line-strong); }
+.tier[aria-pressed="true"] { border-color: var(--accent); background: rgb(110 161 255 / .1); color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent); }
+.tier-icon { grid-row: span 2; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--raised); color: var(--accent); }
+.tier[data-tier="slow"] .tier-icon { color: #c79bff; }
+.tier-icon svg { width: 17px; height: 17px; }
+.tier-name { font-size: 14px; font-weight: 700; }
+.tier-use { display: flex; align-items: center; gap: 8px; color: var(--ink-faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tier-meter { flex: 1; max-width: 120px; height: 4px; overflow: hidden; border-radius: 2px; background: var(--line); }
+.tier-meter span { display: block; height: 100%; border-radius: inherit; background: currentColor; }
+.tier[data-tier="fast"] .tier-meter { color: var(--accent); }
+.tier[data-tier="slow"] .tier-meter { color: #c79bff; }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-height: 30px; font-size: 13.5px; }
+.crumbs button { min-height: 30px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--accent); font-weight: 600; cursor: pointer; }
+.crumbs button:hover { background: var(--raised); }
+.crumbs [aria-current="page"] { padding: 0 8px; color: var(--ink); font-weight: 700; }
+.crumbs svg { width: 14px; height: 14px; color: var(--ink-faint); }
+.kind-folder { --kind: #ffd27a; }
+.cloud-row.is-folder { cursor: pointer; }
+.cloud-row.is-folder:hover { background: var(--raised); }
+.folder-open { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 46px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.folder-open .cloud-name { flex: 1; }
+.folder-open > svg { width: 16px; height: 16px; flex: none; color: var(--ink-faint); }
+.cloud-other { align-self: start; min-height: 32px; }
+.cloud-list.is-loading { opacity: .5; transition: opacity .15s; }

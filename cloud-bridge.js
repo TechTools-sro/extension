@@ -44,8 +44,13 @@
   function reserve(message) {
     const { name, size, key } = message;
     if (typeof name !== 'string' || !name || name.length > 1024 || !Number.isSafeInteger(size) || size < 0 || typeof key !== 'string' || !UPLOAD_KEY.test(key)) return null;
+    if (message.tier !== undefined && message.tier !== 'fast' && message.tier !== 'slow') return null;
+    if (message.folder != null && !positive(message.folder)) return null;
+    const body = { name, size_bytes: size, upload_key: key };
+    if (message.tier) body.tier = message.tier;
+    if (message.folder) body.folder_id = message.folder;
     return send('/cloud-space-api/files', message.account, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, size_bytes: size, upload_key: key }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     }).then(uploadReply);
   }
 
