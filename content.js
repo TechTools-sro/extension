@@ -1,4 +1,4 @@
-// Runs only on https://techtools.cz: the dashboard pairing bridge and the admin brain sync. Nothing else.
+// Runs only on the TechTools dashboard: the pairing bridge that offers this browser's id. Nothing else.
 (function () {
   'use strict';
 
@@ -39,35 +39,5 @@
     });
   }
 
-  // The session cookie is first party here, so only this script can ask who is signed in.
-  function brainAccountSync() {
-    var lastCheck = 0;
-
-    function check() {
-      var now = Date.now();
-      if (now - lastCheck < 30000) return;
-      lastCheck = now;
-      ask({ action: 'brainAllowed' }).then(function (reply) {
-        if (!reply || !reply.allowed) return null;
-        return fetch('/shared-auth-api/brain-token', { credentials: 'same-origin' }).then(function (response) {
-          return response.json().then(function (body) {
-            if (response.status === 200 && body && body.unlock_url) {
-              return ask({ action: 'brainSync', unlockUrl: body.unlock_url });
-            }
-            if (body && body.lock_url) return ask({ action: 'brainRevoke', lockUrl: body.lock_url });
-            return null;
-          });
-        });
-      }).catch(function () {});
-    }
-
-    check();
-    window.addEventListener('focus', check);
-    document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) check();
-    });
-  }
-
   pairingBridge();
-  brainAccountSync();
 })();

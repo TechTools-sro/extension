@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RUNTIME_ID, startedBrowser } from './support/fake-browser.js';
-import { parseUnlockTicket } from '../lib/brain.js';
+import { FakeBrowser, RUNTIME_ID, startedBrowser } from './support/fake-browser.js';
 import { isExtensionPage, isPairingPage, isTechtoolsContentScript } from '../lib/messages.js';
 
 const OTHER_SITE = { id: RUNTIME_ID, url: 'https://evil.example/', origin: 'https://evil.example', frameId: 0, tab: { id: 9 } };
@@ -43,13 +42,12 @@ test('a content script on techtools.cz cannot use any popup or options action', 
 test('a script on another site or a foreign extension gets nothing at all', async () => {
   const b = await startedBrowser();
   for (const sender of [OTHER_SITE, FOREIGN_EXTENSION]) {
-    for (const action of [...PAGE_ACTIONS, 'getUserId', 'brainSync', 'brainRevoke', 'brainAllowed']) {
-      const reply = await b.message({ action, paused: true, unlockUrl: 'https://brain.techtools.cz/unlock?k=abc' }, sender);
+    for (const action of [...PAGE_ACTIONS, 'getUserId']) {
+      const reply = await b.message({ action, paused: true }, sender);
       assert.equal(reply, undefined, `${action} from ${sender.url}`);
     }
   }
   assert.equal(b.local.data.isPaused, false);
-  assert.ok(!b.requests.some((r) => r.url.includes('brain')));
 });
 
 test('getUserId is allowed from an extension page as well', async () => {
@@ -58,10 +56,12 @@ test('getUserId is allowed from an extension page as well', async () => {
   assert.equal(reply.userId, b.local.data.userId);
 });
 
-test('an extension page cannot call the brain actions', async () => {
+test('the removed admin console actions get no reply from any sender', async () => {
   const b = await startedBrowser();
-  for (const action of ['brainSync', 'brainRevoke', 'brainAllowed']) {
-    assert.equal(await b.message({ action, unlockUrl: 'https://brain.techtools.cz/unlock?k=abc' }), undefined, action);
+  for (const sender of [b.pageSender(), b.contentSender('https://techtools.cz/tools/calendar/')]) {
+    for (const action of ['brainSync', 'brainRevoke', 'brainAllowed']) {
+      assert.equal(await b.message({ action, unlockUrl: 'https://brain.techtools.cz/unlock?k=abc' }, sender), undefined, action);
+    }
   }
   assert.ok(!b.requests.some((r) => r.url.includes('brain')));
 });
@@ -97,81 +97,9 @@ test('the board document stays known over a worker restart', async () => {
   assert.equal((await b.message({ action: 'getUserId' }, sender)).userId, b.local.data.userId);
 });
 
-test('parseUnlockTicket accepts only the fixed URL with the single k parameter', () => {
-  assert.equal(parseUnlockTicket('https://brain.techtools.cz/unlock?k=abc-123'), 'abc-123');
-  for (const url of [
-    'https://evil.example/unlock?k=abc',
-    'https://brain.techtools.cz.evil.example/unlock?k=abc',
-    'http://brain.techtools.cz/unlock?k=abc',
-    'https://brain.techtools.cz/other?k=abc',
-    'https://brain.techtools.cz/unlock',
-    'https://brain.techtools.cz/unlock?k=',
-    'https://brain.techtools.cz/unlock?k=abc&next=https://evil.example/',
-    'https://user:pw@brain.techtools.cz/unlock?k=abc',
-    'https://brain.techtools.cz:8443/unlock?k=abc',
-    'https://brain.techtools.cz/unlock?k=abc#frag',
-    'not a url',
-    null,
-  ]) {
-    assert.equal(parseUnlockTicket(url), null, String(url));
-  }
-});
-
-test('brainSync fetches only the fixed URL, with credentials and no redirect following', async () => {
-  const b = await startedBrowser();
-  const bad = await b.message({ action: 'brainSync', unlockUrl: 'https://evil.example/steal' }, b.contentSender('https://techtools.cz/'));
-  assert.deepEqual(bad, { ok: false, error: 'bad_url' });
-  assert.equal(b.requests.length, 0);
-
-  const good = await b.message({ action: 'brainSync', unlockUrl: 'https://brain.techtools.cz/unlock?k=ab%2Fc' }, b.contentSender('https://techtools.cz/'));
-  assert.deepEqual(good, { ok: true });
-  assert.equal(b.requests.length, 1);
-  assert.equal(b.requests[0].url, 'https://brain.techtools.cz/unlock?k=ab%2Fc');
-  assert.equal(b.requests[0].init.credentials, 'include');
-  assert.equal(b.requests[0].init.redirect, 'manual');
-  assert.equal(b.local.data.brainToken, undefined, 'the ticket is never stored');
-  assert.ok(!JSON.stringify(b.local.data).includes('ab%2Fc') && !JSON.stringify(b.session.data).includes('ab%2Fc'));
-});
-
-test('brainRevoke calls the fixed lock URL and refuses any other', async () => {
-  const b = await startedBrowser();
-  const sender = b.contentSender('https://techtools.cz/');
-  assert.deepEqual(await b.message({ action: 'brainRevoke', lockUrl: 'https://evil.example/lock' }, sender), { ok: false, error: 'bad_url' });
-  assert.equal(b.requests.length, 0);
-  assert.deepEqual(await b.message({ action: 'brainRevoke', lockUrl: 'https://brain.techtools.cz/lock' }, sender), { ok: true });
-  assert.equal(b.requests[0].url, 'https://brain.techtools.cz/lock');
-});
-
-test('repeat brain calls are throttled, a change of direction is immediate', async () => {
-  const b = await startedBrowser();
-  const sender = b.contentSender('https://techtools.cz/');
-  await b.message({ action: 'brainRevoke' }, sender);
-  await b.message({ action: 'brainRevoke' }, sender);
-  assert.equal(b.requests.length, 1);
-  await b.message({ action: 'brainSync', unlockUrl: 'https://brain.techtools.cz/unlock?k=a' }, sender);
-  assert.equal(b.requests.length, 2);
-  b.time += 6 * 60000;
-  await b.message({ action: 'brainSync', unlockUrl: 'https://brain.techtools.cz/unlock?k=a' }, sender);
-  assert.equal(b.requests.length, 3);
-});
-
-test('storage is closed to content scripts', async () => {
-  const b = await startedBrowser();
-  await b.settle();
-  assert.equal(b.local.accessLevel, 'TRUSTED_CONTEXTS');
-  assert.equal(b.session.accessLevel, 'TRUSTED_CONTEXTS');
-});
-
-test('the 5 minute brain throttle survives a worker restart', async () => {
-  const b = await startedBrowser();
-  const locks = () => b.requests.filter((r) => r.url === 'https://brain.techtools.cz/lock').length;
-  await b.message({ action: 'brainRevoke', lockUrl: 'https://brain.techtools.cz/lock' }, b.contentSender());
-  await b.message({ action: 'brainRevoke', lockUrl: 'https://brain.techtools.cz/lock' }, b.contentSender());
-  assert.equal(locks(), 1);
-  await b.restartWorker();
-  await b.message({ action: 'brainRevoke', lockUrl: 'https://brain.techtools.cz/lock' }, b.contentSender());
-  assert.equal(locks(), 1);
-  b.time += 5 * 60 * 1000;
-  await b.message({ action: 'brainRevoke', lockUrl: 'https://brain.techtools.cz/lock' }, b.contentSender());
-  assert.equal(locks(), 2);
+test('an update drops the stored throttle of the removed admin console sync', async () => {
+  const b = new FakeBrowser();
+  b.session.data.brainThrottle = { action: 'lock', at: 1 };
+  await b.boot();
+  assert.equal(b.session.data.brainThrottle, undefined);
 });

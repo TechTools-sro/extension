@@ -76,8 +76,6 @@ throws away when the event arrives. The extension runs no script on any site exc
   while the id is linked to your account.
 - If you uninstall without linking the id to an account, the id is gone with the browser's storage and its data stays on the
   server where you cannot reach it. Link first if you may want to delete it later.
-- After you press **Start tracking**, the script on techtools.cz asks techtools.cz who is signed in, and every install then calls the
-  lock address of an internal console at brain.techtools.cz, with its cookies for that host. Only a staff account gets unlocked.
 
 ## How it works
 
@@ -94,8 +92,8 @@ at most 200 rows and removes only what the server answered. A 1-minute alarm cap
 | `lib/outbox.js` | Queue, per-row acknowledgement, retry, backoff, envelope |
 | `lib/stats.js` | Daily counters and audible seconds as absolute totals |
 | `lib/settings.js` | Settings, consent, id |
-| `lib/messages.js` | Sender checks: popup and settings actions only from extension pages, id and brain messages only from a techtools.cz content script |
-| `content.js` | Dashboard pairing bridge on `/tools/magic-extension/app` and the console sync. Nothing else |
+| `lib/messages.js` | Sender checks: popup and settings actions only from extension pages, the id only to the dashboard content script |
+| `content.js` | Dashboard pairing bridge on `/tools/magic-extension/app`. Nothing else |
 
 There is no build step and the extension has no dependencies. `package.json` exists only for the tests.
 

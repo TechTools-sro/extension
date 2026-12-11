@@ -25,9 +25,6 @@ async function runContent({ url, consented = true, tokenResponse = null, top = n
         messages.push(message);
         const replies = {
           getUserId: consented ? { ok: true, userId: 'user_abc' } : { ok: false },
-          brainAllowed: { ok: true, allowed: consented },
-          brainSync: { ok: true },
-          brainRevoke: { ok: true },
         };
         setImmediate(() => callback(replies[message.action]));
       },
@@ -82,7 +79,7 @@ test('the id is never offered off the board: landing page and other tools', asyn
   }
 });
 
-test('no consent: no id and no brain call', async () => {
+test('no consent: no id and no request', async () => {
   const run = await runContent({ url: 'https://techtools.cz/tools/magic-extension/app/', consented: false });
   assert.deepEqual(run.posted, []);
   assert.deepEqual(run.fetches, []);
@@ -101,22 +98,13 @@ test('a subframe runs nothing', async () => {
   assert.deepEqual(run.messages, []);
 });
 
-test('brain sync: an admin session relays the unlock URL to the worker', async () => {
-  const run = await runContent({
-    url: 'https://techtools.cz/tools/calendar/',
-    tokenResponse: { status: 200, body: { ok: true, admin: true, unlock_url: 'https://brain.techtools.cz/unlock?k=abc', lock_url: 'https://brain.techtools.cz/lock' } },
-  });
-  assert.equal(run.fetches[0].path, '/shared-auth-api/brain-token');
-  assert.equal(run.fetches[0].init.credentials, 'same-origin');
-  assert.deepEqual(run.messages.at(-1), { action: 'brainSync', unlockUrl: 'https://brain.techtools.cz/unlock?k=abc' });
-});
-
-test('brain sync: no admin session relays the lock, and checks are throttled', async () => {
-  const run = await runContent({ url: 'https://techtools.cz/' });
-  assert.deepEqual(run.messages.at(-1), { action: 'brainRevoke', lockUrl: 'https://brain.techtools.cz/lock' });
-  run.listeners.focus();
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.equal(run.fetches.length, 1);
+test('no page asks who is signed in and nothing talks to the admin console', async () => {
+  for (const url of ['https://techtools.cz/', 'https://techtools.cz/tools/calendar/', 'https://techtools.cz/tools/magic-extension/app/']) {
+    const run = await runContent({ url, tokenResponse: { status: 200, body: { unlock_url: 'https://brain.techtools.cz/unlock?k=abc' } } });
+    assert.deepEqual(run.fetches, [], url);
+    assert.ok(!run.messages.some((m) => /^brain/.test(m.action)), url);
+  }
+  assert.ok(!SOURCE.includes('brain'));
 });
 
 test('the script holds no analytics code: no page URL, title or referrer is sent', () => {

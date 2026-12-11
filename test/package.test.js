@@ -24,7 +24,8 @@ test('manifest matches the contract', () => {
   assert.equal(manifest.incognito, 'not_allowed');
   assert.deepEqual([...manifest.permissions].sort(), ['alarms', 'idle', 'storage', 'tabs', 'webNavigation']);
   assert.deepEqual(manifest.optional_permissions, ['downloads']);
-  assert.deepEqual(manifest.host_permissions, ['https://techtools.cz/*', 'https://brain.techtools.cz/*']);
+  assert.deepEqual(manifest.host_permissions, ['https://techtools.cz/*']);
+  assert.ok(!JSON.stringify(manifest).includes('brain'), 'no admin console host');
   assert.equal(manifest.content_scripts.length, 1);
   assert.deepEqual(manifest.content_scripts[0].matches, ['https://techtools.cz/*']);
   assert.equal(manifest.content_scripts[0].all_frames, undefined);
