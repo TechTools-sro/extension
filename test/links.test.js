@@ -17,8 +17,9 @@ test('toolUrl allows a tool page and nothing outside /tools/', () => {
   assert.equal(toolUrl('/tools/screen-share/'), 'https://techtools.cz/tools/screen-share/');
   assert.equal(toolUrl('./tools/x/'), null, 'the catalog already strips the dot');
   assert.equal(toolUrl('/tools/pdf-editor/index.html'), 'https://techtools.cz/tools/pdf-editor/index.html');
+  assert.equal(toolUrl('/tools/empire-conquest/frontend/'), 'https://techtools.cz/tools/empire-conquest/frontend/');
   for (const raw of ['/', '/shared-auth-api/logout', '/tools/../shared-auth-api/me', '/tools/%2e%2e/x/', '/tools/x/y/z', '/tools/X/',
-    '/tools/mail/?mailbox=a', 'https://saldo.techtools.cz/', 'https://stream.techtools.cz/', '/tools/x']) {
+    '/tools/mail/?mailbox=a', 'https://saldo.techtools.cz/', 'https://stream.techtools.cz/', '/tools/x', '/tools/x/.hidden', '/tools/x/a.js', '/tools/x/y/z/']) {
     assert.equal(toolUrl(raw), null, raw);
   }
 });

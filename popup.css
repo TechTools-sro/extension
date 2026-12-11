@@ -121,3 +121,17 @@ body { display: flex; flex-direction: column; height: 600px; padding: 14px 14px 
 .mail-subject { overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
 .mail-row.is-unread .mail-from, .mail-row.is-unread .mail-subject { color: var(--ink); font-weight: 700; }
 .mail-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+
+.tool-search { position: relative; flex: none; margin-bottom: 8px; }
+.tool-search input { width: 100%; min-height: 44px; padding: 0 12px 0 38px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); font: inherit; }
+.tool-search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.tool-search-icon { position: absolute; top: 50%; left: 12px; display: grid; color: var(--ink-faint); transform: translateY(-50%); pointer-events: none; }
+.tool-search-icon svg { width: 17px; height: 17px; }
+.tool-row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px; border-top: 1px solid var(--line); cursor: pointer; }
+.tool-row:first-child { border-top: 0; }
+.tool-row[aria-selected="true"] { background: var(--raised); box-shadow: inset 3px 0 0 var(--accent); }
+.tool-badge { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--raised); color: #fff; font-size: 14px; font-weight: 700; }
+.tool-text { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.tool-name { overflow: hidden; color: var(--ink); font-size: 13.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.tool-desc { overflow: hidden; color: var(--ink-soft); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.tool-all { align-self: center; flex: none; }

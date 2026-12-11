@@ -14,10 +14,24 @@
   </header>
 
   <nav class="tabs" role="tablist" aria-label="Magic Extension">
-    <button type="button" class="tab" id="tabActivity" role="tab" aria-selected="true" aria-controls="activityView" data-tab="activity"><span class="tab-name">Activity</span></button>
+    <button type="button" class="tab" id="tabTools" role="tab" aria-selected="true" aria-controls="toolsView" data-tab="tools"><span class="tab-name">Tools</span></button>
     <button type="button" class="tab" id="tabMail" role="tab" aria-selected="false" aria-controls="mailView" data-tab="mail" tabindex="-1"><span class="tab-name">Mail</span></button>
     <button type="button" class="tab" id="tabCloud" role="tab" aria-selected="false" aria-controls="cloudView" data-tab="cloud" tabindex="-1"><span class="tab-name">Cloud</span></button>
+    <button type="button" class="tab" id="tabActivity" role="tab" aria-selected="false" aria-controls="activityView" data-tab="activity" tabindex="-1"><span class="tab-name">Activity</span></button>
   </nav>
+
+  <section class="view cloud-view" id="toolsView" role="tabpanel" aria-labelledby="tabTools">
+    <div class="tool-search">
+      <span class="tool-search-icon" id="toolSearchIcon" aria-hidden="true"></span>
+      <input id="toolSearch" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="toolList" aria-autocomplete="list" maxlength="80">
+    </div>
+    <div class="cloud-scroll">
+      <p id="toolNotice" class="note cloud-notice" role="status"></p>
+      <ul id="toolList" class="cloud-list tool-list" role="listbox" aria-label="Tools"></ul>
+      <button id="toolRetry" class="btn cloud-wide" type="button" hidden>Try again</button>
+      <a id="toolAll" class="cloud-mail tool-all" href="https://techtools.cz/" target="_blank" rel="noopener">All tools</a>
+    </div>
+  </section>
 
   <section class="view cloud-view" id="mailView" role="tabpanel" aria-labelledby="tabMail" hidden>
     <div class="cloud-head">
@@ -67,7 +81,7 @@
     </div>
   </dialog>
 
-  <div class="view" id="activityView" role="tabpanel" aria-labelledby="tabActivity">
+  <div class="view" id="activityView" role="tabpanel" aria-labelledby="tabActivity" hidden>
     <section class="setup" id="setup" hidden>
       <h2>Activity is off</h2>
       <p class="note">Activity shows where your browsing time goes, on your own TechTools dashboard. It is optional. Nothing is recorded until you turn it on, and Chrome asks you first.</p>

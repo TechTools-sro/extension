@@ -25,6 +25,12 @@ that your stats do not silently change.
 
 The popup shows the account signed in on techtools.cz in this browser profile. If your account needs Premium, **Get Premium** opens TechTools Mail to activate your free lifetime 5 GB with your name and phone number. With Premium, open the **Cloud** tab to browse and download your files, including additional pages. Each file shows its type, size and upload date, and an incomplete upload shows its progress. **Share** creates a one-year Paste Share link to a copy of a completed file from 1 byte to 250 MiB. Copy the link in the popup. Uploads and file management are in **Open in Mail**.
 
+The Tools tab is a quick launcher. The search box has focus when the popup opens: type, move with the arrow keys and press
+Enter to open the tool in a new tab (Ctrl or Cmd keeps the popup open). The list is the public catalog from
+`/tool-stats-api/catalog`, fetched without cookies and cached in `chrome.storage.local` for 6 hours, with the last good copy
+used when the site cannot be reached. Every entry is checked before it is shown: only `https://techtools.cz/tools/...` pages
+are kept, so tools on other TechTools subdomains are not listed. No code comes from the catalog.
+
 The Mail tab shows the ten newest messages of your TechTools Mail inbox: sender, subject, date and an unread mark, never a
 message body. A row opens that message in TechTools Mail. If you are signed in to TechTools but not to Mail, the tab runs the
 same single sign-on as the Mail page. Senders and subjects stay in the popup's memory and are gone when it closes. Once the tab

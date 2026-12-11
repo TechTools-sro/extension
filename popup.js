@@ -3,9 +3,13 @@ import { strings } from './lib/i18n.js';
 import { activityPanel } from './popup-activity.js';
 import { cloudPanel } from './popup-cloud.js';
 import { mailPanel } from './popup-mail.js';
+import { toolsPanel } from './popup-tools.js';
 
-const PANELS = { activity: activityPanel, mail: mailPanel, cloud: cloudPanel };
-const LABELS = strings({ activity: 'Activity', mail: 'Mail', cloud: 'Cloud' }, { activity: 'Aktivita', mail: 'Mail', cloud: 'Cloud' });
+const PANELS = { tools: toolsPanel, mail: mailPanel, cloud: cloudPanel, activity: activityPanel };
+const LABELS = strings(
+  { tools: 'Tools', mail: 'Mail', cloud: 'Cloud', activity: 'Activity' },
+  { tools: 'Nástroje', mail: 'Mail', cloud: 'Cloud', activity: 'Aktivita' },
+);
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 let current = null;
 
@@ -16,7 +20,7 @@ for (const button of tabs) {
 }
 
 function show(name, remember) {
-  if (!Object.hasOwn(PANELS, name)) name = 'activity';
+  if (!Object.hasOwn(PANELS, name)) name = 'tools';
   if (name === current) return;
   if (current) PANELS[current].hide();
   current = name;
@@ -26,6 +30,7 @@ function show(name, remember) {
     button.tabIndex = on ? 0 : -1;
     document.getElementById(button.getAttribute('aria-controls')).hidden = !on;
   }
+  document.getElementById('state').hidden = name !== 'activity';
   // Only the chosen tab is stored. Account names, files and messages never enter storage.
   if (remember) chrome.storage.local.set({ popupTab: name });
   PANELS[name].show();
@@ -54,5 +59,5 @@ send('status').then((status) => {
 
 chrome.storage.local.get(['popupTab', 'cloudPanelOpen']).then(({ popupTab, cloudPanelOpen }) => {
   if (cloudPanelOpen !== undefined) chrome.storage.local.remove('cloudPanelOpen');
-  show(popupTab ?? (cloudPanelOpen === true ? 'cloud' : 'activity'), false);
-}, () => show('activity', false));
+  show(popupTab ?? (cloudPanelOpen === true ? 'cloud' : 'tools'), false);
+}, () => show('tools', false));
