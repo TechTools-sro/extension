@@ -62,6 +62,7 @@
     <div class="cloud-scroll">
       <span class="cloud-hero" id="cloudHero" aria-hidden="true"></span>
       <p id="cloudNotice" class="note cloud-notice" role="status"></p>
+      <button id="cloudUpload" class="btn btn-primary cloud-wide" type="button" hidden>Upload files</button>
       <ul id="cloudFiles" class="cloud-list" aria-labelledby="cloudTitle"></ul>
       <button id="cloudMore" class="btn cloud-wide" type="button" hidden>More files</button>
       <button id="cloudRetry" class="btn cloud-wide" type="button" hidden>Try again</button>
@@ -69,6 +70,8 @@
       <a id="cloudPremium" class="btn btn-primary cloud-wide" href="https://techtools.cz/tools/mail/#cloud-space" target="_blank" rel="noopener" hidden>Get Premium</a>
     </div>
   </section>
+
+  <div id="dropCover" class="drop-cover" hidden><p id="dropText">Drop to upload to TechTools Cloud</p></div>
 
   <dialog id="cloudShare" aria-labelledby="cloudShareTitle" aria-describedby="cloudShareName">
     <h2 id="cloudShareTitle">Paste Share</h2>

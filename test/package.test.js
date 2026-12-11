@@ -20,13 +20,16 @@ const shipped = textFiles.filter((file) => !file.includes(`${path.sep}test${path
 
 test('manifest matches the contract', () => {
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.version, '3.0.0');
+  assert.equal(manifest.version, '3.1.0');
+  assert.equal(manifest.minimum_chrome_version, '116');
+  assert.deepEqual(manifest.side_panel, { default_path: 'upload.html' });
   assert.equal(manifest.name, 'TechTools');
   assert.equal(manifest.content_security_policy.extension_pages, "script-src 'self'; object-src 'none'; base-uri 'none'");
   assert.equal(manifest.externally_connectable, undefined);
   assert.equal(manifest.web_accessible_resources, undefined);
   assert.equal(manifest.incognito, 'not_allowed');
-  assert.deepEqual([...manifest.permissions].sort(), ['alarms', 'storage'], 'install asks for nothing that reads browsing');
+  assert.deepEqual([...manifest.permissions].sort(), ['alarms', 'sidePanel', 'storage'], 'install asks for nothing that reads browsing');
+  assert.ok(manifest.description.length <= 132, 'Chrome refuses a longer description');
   assert.deepEqual(manifest.optional_permissions, ['tabs', 'idle', 'webNavigation', 'downloads']);
   assert.deepEqual(manifest.host_permissions, ['https://techtools.cz/*']);
   assert.ok(!JSON.stringify(manifest).includes('brain'), 'no admin console host');
@@ -43,7 +46,7 @@ test('manifest matches the contract', () => {
 });
 
 test('every file the manifest names exists', () => {
-  const files = [manifest.background.service_worker, manifest.action.default_popup, manifest.options_page, ...manifest.content_scripts.flatMap((entry) => entry.js), ...Object.values(manifest.icons), ...Object.values(manifest.action.default_icon), 'welcome.html', 'README.md', 'LICENSE'];
+  const files = [manifest.background.service_worker, manifest.action.default_popup, manifest.options_page, ...manifest.content_scripts.flatMap((entry) => entry.js), ...Object.values(manifest.icons), ...Object.values(manifest.action.default_icon), 'welcome.html', manifest.side_panel.default_path, 'README.md', 'LICENSE'];
   for (const file of files) assert.ok(statSync(path.join(ROOT, file)).isFile(), file);
 });
 

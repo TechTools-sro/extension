@@ -86,8 +86,10 @@ test('file rows use icon buttons with labels and the popup stores only the chose
 
 test('Cloud reads go straight to techtools.cz from the popup, and only Share uses the worker', () => {
   const js = read('popup-cloud.js');
-  assert.match(js, /fetch\(API \+ path, \{ credentials: 'include', cache: 'no-store', redirect: 'error'/);
-  assert.match(js, /const API = 'https:\/\/techtools\.cz';/);
+  const api = read('lib/cloud-api.js');
+  assert.match(api, /fetch\(TECHTOOLS_ORIGIN \+ path, \{ credentials: 'include', cache: 'no-store', redirect: 'error'/);
+  assert.match(js, /from '\.\/lib\/cloud-api\.js'/);
+  assert.ok(!/method:/.test(api), 'the shared reads never write');
   assert.ok(!js.includes('tabs.query'), 'no walk over the user tabs');
   assert.match(js, /cloudDownloadUrl\(file\.id, account\)/);
   assert.match(js, /postMessage\(\{ view: 'share', seq, account, file \}\)/);

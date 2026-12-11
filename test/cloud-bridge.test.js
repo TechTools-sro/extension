@@ -13,7 +13,7 @@ function harness(response = { ok: true, status: 201, json: async () => SHARE }, 
   const win = {};
   win.top = top ? win : {};
   const chrome = { runtime: { id: 'test', getURL: path => 'chrome-extension://test/' + path, onMessage: { addListener: fn => { listener = fn; } } } };
-  vm.runInNewContext(source, { window: win, location: { origin, pathname }, chrome, AbortSignal,
+  vm.runInNewContext(source, { window: win, location: { origin, pathname }, chrome, AbortSignal, atob, Uint8Array,
     fetch: async (path, options) => { requests.push([path, options]); return typeof response === 'function' ? response() : response; } });
   function send(message, sender = worker) {
     return new Promise(resolve => {
@@ -71,8 +71,43 @@ test('no message can name a URL, a read, a download or a malformed id', async ()
   const h = harness();
   for (const message of [{ type: 'cloud-read', view: 'account' }, { type: 'cloud-read', view: 'download', account: 7, file: 9 },
     { type: 'cloud-share', account: 'url', file: 9 }, { type: 'cloud-share', account: 7, file: -1 },
-    { type: 'cloud-share', account: 7, file: '9/../../me' }, { type: 'cloud-share', account: 7 }, { type: 'fetch', url: 'https://evil.example/' }]) {
+    { type: 'cloud-share', account: 7, file: '9/../../me' }, { type: 'cloud-share', account: 7 }, { type: 'fetch', url: 'https://evil.example/' },
+    { type: 'cloud-reserve', account: 7, name: '', size: 1, key: 'k'.repeat(36) }, { type: 'cloud-reserve', account: 7, name: 'a', size: -1, key: 'k'.repeat(36) },
+    { type: 'cloud-reserve', account: 7, name: 'a', size: 1, key: '../x' }, { type: 'cloud-reserve', name: 'a', size: 1, key: 'k'.repeat(36) },
+    { type: 'cloud-chunk', account: 7, file: 9, offset: 0, data: 'not base64!' }, { type: 'cloud-chunk', account: 7, file: 9, offset: -1, data: 'AAAA' },
+    { type: 'cloud-chunk', account: 7, file: '9/share', offset: 0, data: 'AAAA' }, { type: 'cloud-chunk', account: 7, file: 9, offset: 0, data: '' },
+    { type: 'cloud-chunk', account: 7, file: 9, offset: 0, data: 'A'.repeat(Math.ceil(4 * 1024 * 1024 / 3) * 4 + 4) }]) {
     assert.equal(await h.send(message), null, JSON.stringify(message));
   }
   assert.equal(h.requests.length, 0);
+});
+
+const ROW = { id: 41, name: 'a.pdf', size_bytes: 6, uploaded_bytes: 3, complete: false, storage_key: 'private', tier: 'fast' };
+
+test('a reservation posts JSON for the expected account and returns only the upload state', async () => {
+  const h = harness({ ok: true, status: 201, json: async () => ROW });
+  const key = 'a1b2c3d4-e5f6-4711-8899-aabbccddeeff';
+  assert.deepEqual(plain(await h.send({ type: 'cloud-reserve', account: 7, name: 'a.pdf', size: 6, key })),
+    { status: 201, file: { id: 41, size: 6, uploaded: 3, complete: false } });
+  const [[path, options]] = h.requests;
+  assert.equal(path, '/cloud-space-api/files');
+  assert.equal(options.method, 'POST');
+  assert.equal(options.headers['Content-Type'], 'application/json');
+  assert.equal(options.headers['X-Expected-Account-Id'], '7');
+  assert.deepEqual(JSON.parse(options.body), { name: 'a.pdf', size_bytes: 6, upload_key: key });
+});
+
+test('a chunk is decoded and sent as bytes to the offset, and a refusal returns only status and code', async () => {
+  const h = harness({ ok: true, status: 200, json: async () => ({ ...ROW, uploaded_bytes: 6, complete: true }) });
+  const reply = await h.send({ type: 'cloud-chunk', account: 7, file: 41, offset: 3, data: Buffer.from('xyz').toString('base64') });
+  assert.deepEqual(plain(reply), { status: 200, file: { id: 41, size: 6, uploaded: 6, complete: true } });
+  const [[path, options]] = h.requests;
+  assert.equal(path, '/cloud-space-api/files/41/chunks?offset=3');
+  assert.equal(options.method, 'PUT');
+  assert.equal(options.headers['Content-Type'], 'application/octet-stream');
+  assert.equal(Buffer.from(options.body).toString(), 'xyz');
+  const refused = harness({ ok: false, status: 413, json: async () => ({ code: 'QUOTA_EXCEEDED', error: 'details', used: 5 }) });
+  assert.deepEqual(plain(await refused.send({ type: 'cloud-chunk', account: 7, file: 41, offset: 3, data: 'AAAA' })), { status: 413, code: 'QUOTA_EXCEEDED' });
+  const odd = harness({ ok: false, status: 400, json: async () => ({ code: '<b>x</b>' }) });
+  assert.deepEqual(plain(await odd.send({ type: 'cloud-chunk', account: 7, file: 41, offset: 3, data: 'AAAA' })), { status: 400, code: null });
 });

@@ -14,3 +14,4 @@ import './cloud-session.test.js';
 import './links.test.js';
 import './mail.test.js';
 import './catalog.test.js';
+import './cloud-upload.test.js';

@@ -1,9 +1,9 @@
 import { icon } from './lib/ui.js';
 import { locale, strings } from './lib/i18n.js';
 import { cloudDownloadUrl, pasteShareUrl } from './lib/links.js';
-import { fileKind, formatDate, formatSize, shapeAccount, shapeFiles, shareable, splitName, uploadShare } from './lib/cloud-format.js';
-
-const API = 'https://techtools.cz';
+import { fileKind, formatDate, formatSize, shareable, splitName, uploadShare } from './lib/cloud-format.js';
+import { readAccount, readFiles } from './lib/cloud-api.js';
+import { openUploader } from './lib/uploader.js';
 const el = id => document.getElementById(id);
 const t = strings({
   copyLink: 'Copy link', close: 'Close', copied: 'Link copied.', preparing: 'Creating your link…',
@@ -15,6 +15,7 @@ const t = strings({
   error: 'Could not load TechTools Cloud.', more: 'More files', retry: 'Try again', mail: 'Open in Mail',
   share: 'Share', download: 'Download', partial: 'Incomplete upload', limit: 'Paste Share supports files from 1 B to 250 MiB.',
   partialShort: 'Incomplete', of: ' of ', uploaded: 'Uploaded ', changed: 'The signed-in account changed. The list was reloaded.',
+  upload: 'Upload files',
 }, {
   copyLink: 'Kopírovat odkaz', close: 'Zavřít', copied: 'Odkaz zkopírován.', preparing: 'Vytvářím odkaz…',
   expires: 'Odkaz platí jeden rok, do ', shareError: 'Odkaz se nepodařilo načíst. Zavřete dialog a zkuste to znovu.',
@@ -25,6 +26,7 @@ const t = strings({
   error: 'TechTools Cloud se nepodařilo načíst.', more: 'Další soubory', retry: 'Zkusit znovu', mail: 'Otevřít v Mailu',
   share: 'Sdílet', download: 'Stáhnout', partial: 'Nedokončené nahrávání', limit: 'Paste Share podporuje soubory od 1 B do 250 MiB.',
   partialShort: 'Nedokončeno', of: ' z ', uploaded: 'Nahráno ', changed: 'Přihlášený účet se změnil. Seznam byl znovu načten.',
+  upload: 'Nahrát soubory',
 });
 
 el('cloudSignIn').textContent = t.sign;
@@ -33,6 +35,9 @@ el('cloudMore').textContent = t.more;
 el('cloudMail').textContent = t.mail;
 el('cloudMail').append(icon('external'));
 el('cloudRetry').textContent = t.retry;
+el('cloudUpload').textContent = t.upload;
+el('cloudUpload').prepend(icon('upload'));
+el('cloudUpload').addEventListener('click', () => openUploader());
 el('cloudHero').append(icon('cloud'));
 
 // Account names and file lists live in this page only, for as long as the popup is open.
@@ -43,32 +48,6 @@ const shareCopy = el('cloudShareCopy');
 const shareStatus = el('cloudShareStatus');
 let shareRevision = 0, port = null, serial = 0;
 const pending = new Map();
-
-async function getJson(path, headers = {}) {
-  try {
-    const response = await fetch(API + path, { credentials: 'include', cache: 'no-store', redirect: 'error', headers, signal: AbortSignal.timeout(10000) });
-    const data = await response.json().catch(() => null);
-    return { status: response.status, data };
-  } catch {
-    return { status: 503, data: null };
-  }
-}
-
-async function readAccount() {
-  const { status, data } = await getJson('/shared-auth-api/me');
-  if (status !== 200) return { status: status === 401 ? 401 : 503 };
-  const account = shapeAccount(data);
-  return account ? { status: 200, account } : { status: 502 };
-}
-
-async function readFiles(account, cursor) {
-  const query = Number.isSafeInteger(cursor) && cursor > 0 ? '?before=' + cursor : '';
-  const { status, data } = await getJson('/cloud-space-api/files' + query, { 'X-Expected-Account-Id': String(account) });
-  if (status === 403 && data?.code === 'PREMIUM_REQUIRED') return { status: 403, code: 'PREMIUM_REQUIRED' };
-  if (status !== 200) return { status };
-  const list = shapeFiles(data);
-  return list ? { status: 200, ...list } : { status: 502 };
-}
 
 shareCopy.textContent = t.copyLink;
 el('cloudShareClose').textContent = t.close;
@@ -164,7 +143,7 @@ function reset() {
   el('cloudAccount').textContent = '';
   el('cloudPremium').hidden = true;
   el('cloudFiles').replaceChildren();
-  el('cloudMail').hidden = el('cloudMore').hidden = el('cloudSignIn').hidden = el('cloudRetry').hidden = true;
+  el('cloudMail').hidden = el('cloudMore').hidden = el('cloudSignIn').hidden = el('cloudRetry').hidden = el('cloudUpload').hidden = true;
 }
 
 function unavailable(guest) {
@@ -275,6 +254,7 @@ async function list(account, cursor, version) {
   loaded = true;
   el('cloudPremium').hidden = true;
   el('cloudMail').hidden = false;
+  el('cloudUpload').hidden = !data.available;
   for (const file of data.files) el('cloudFiles').append(fileRow(file, data.available, account));
   for (const stem of el('cloudFiles').querySelectorAll('.cloud-stem:not(.is-cut)')) {
     stem.classList.toggle('is-cut', stem.scrollWidth > stem.clientWidth);

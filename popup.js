@@ -4,6 +4,7 @@ import { activityPanel } from './popup-activity.js';
 import { cloudPanel } from './popup-cloud.js';
 import { mailPanel } from './popup-mail.js';
 import { toolsPanel } from './popup-tools.js';
+import { uploadDropped } from './lib/uploader.js';
 
 const PANELS = { tools: toolsPanel, mail: mailPanel, cloud: cloudPanel, activity: activityPanel };
 const LABELS = strings(
@@ -48,6 +49,33 @@ for (const button of tabs) {
     show(nextTab.dataset.tab, true);
   });
 }
+
+// Files dropped anywhere on the popup go to TechTools Cloud through the uploader, never into the popup itself.
+const DROP_TEXT = strings({ text: 'Drop to upload to TechTools Cloud' }, { text: 'Pusťte a nahraje se do TechTools Cloud' });
+const cover = document.getElementById('dropCover');
+document.getElementById('dropText').textContent = DROP_TEXT.text;
+let dragDepth = 0;
+const carriesFiles = event => [...(event.dataTransfer?.types ?? [])].includes('Files');
+document.addEventListener('dragenter', (event) => {
+  if (!carriesFiles(event)) return;
+  event.preventDefault();
+  if (++dragDepth === 1) cover.hidden = false;
+});
+document.addEventListener('dragover', (event) => {
+  if (!carriesFiles(event)) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'copy';
+});
+document.addEventListener('dragleave', () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth) cover.hidden = true;
+});
+document.addEventListener('drop', (event) => {
+  event.preventDefault();
+  dragDepth = 0;
+  cover.hidden = true;
+  if (carriesFiles(event)) uploadDropped(event.dataTransfer.files).catch(() => {});
+});
 
 document.getElementById('openOptions').addEventListener('click', () => {
   chrome.runtime.openOptionsPage();

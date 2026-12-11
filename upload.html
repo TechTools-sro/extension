@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TechTools Cloud</title>
+  <link rel="stylesheet" href="shared.css">
+  <link rel="stylesheet" href="upload.css">
+</head>
+<body>
+  <header class="up-head">
+    <img src="icons/icon48.png" alt="" width="28" height="28">
+    <div class="up-title">
+      <h1 id="upTitle">TechTools Cloud</h1>
+      <span id="upAccount" class="up-sub"></span>
+    </div>
+    <a id="upMail" class="up-link" href="https://techtools.cz/tools/mail/#cloud-space" target="_blank" rel="noopener">Open in Mail</a>
+  </header>
+
+  <main class="up-main">
+    <section id="upZone" class="up-zone" aria-labelledby="upZoneText">
+      <span class="up-zone-icon" id="upZoneIcon" aria-hidden="true"></span>
+      <p id="upZoneText" class="up-zone-text">Drop files here</p>
+      <p id="upZoneNote" class="note">They upload to TechTools Cloud right away.</p>
+      <button id="upPick" class="btn btn-primary" type="button">Choose files</button>
+      <input id="upInput" type="file" multiple hidden>
+    </section>
+
+    <p id="upNotice" class="note up-notice" role="status"></p>
+    <a id="upSignIn" class="btn btn-primary up-wide" href="https://techtools.cz/?signin=open&amp;return=%2Ftools%2Fmail%2F%23cloud-space" target="_blank" rel="noopener" hidden>Sign in to TechTools</a>
+    <a id="upPremium" class="btn btn-primary up-wide" href="https://techtools.cz/tools/mail/#cloud-space" target="_blank" rel="noopener" hidden>Get Premium</a>
+
+    <section id="upBatch" class="up-batch" hidden>
+      <p id="upSummary" class="up-summary" role="status"></p>
+      <progress id="upTotal" class="up-total" max="1" value="0"></progress>
+      <ul id="upList" class="up-list" aria-label="Uploads"></ul>
+      <button id="upClear" class="link" type="button" hidden>Clear finished</button>
+    </section>
+  </main>
+  <script type="module" src="upload.js"></script>
+</body>
+</html>
