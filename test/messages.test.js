@@ -25,6 +25,7 @@ test('sender helpers accept the real senders and refuse lookalikes', () => {
   assert.equal(isPairingPage({ url: 'https://techtools.cz/tools/magic-extension/app/' }), true);
   assert.equal(isPairingPage({ url: 'https://techtools.cz/tools/magic-extension/' }), false);
   assert.equal(isPairingPage({ url: 'https://techtools.cz/tools/magic-extension/application' }), false);
+  assert.equal(isPairingPage({ url: 'https://evil.example/tools/magic-extension/app' }), false);
 });
 
 test('a content script on techtools.cz cannot use any popup or options action', async () => {
