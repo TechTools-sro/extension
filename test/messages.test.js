@@ -5,7 +5,7 @@ import { isExtensionPage, isPairingPage, isTechtoolsContentScript } from '../lib
 
 const OTHER_SITE = { id: RUNTIME_ID, url: 'https://evil.example/', origin: 'https://evil.example', frameId: 0, tab: { id: 9 } };
 const FOREIGN_EXTENSION = { id: 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz', url: 'chrome-extension://zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz/page.html', origin: 'chrome-extension://zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz' };
-const PAGE_ACTIONS = ['status', 'summary', 'setPaused', 'syncNow', 'getSettings', 'saveSettings', 'excludeSite', 'includeSite', 'getId', 'copyId', 'rotateId', 'giveConsent', 'disableActivity'];
+const PAGE_ACTIONS = ['status', 'summary', 'setPaused', 'syncNow', 'getSettings', 'saveSettings', 'excludeSite', 'includeSite', 'getId', 'copyId', 'rotateId', 'giveConsent', 'disableActivity', 'mailSeen', 'mailGone'];
 
 const EXTENSION_ORIGIN = `chrome-extension://${RUNTIME_ID}`;
 

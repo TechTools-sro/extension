@@ -71,7 +71,7 @@ test('no remote code: pages load only local scripts and styles', () => {
   for (const file of shipped.filter((f) => f.endsWith('.js') && !f.endsWith('package.test.js'))) {
     const js = readFileSync(file, 'utf8');
     assert.ok(!/\beval\(|new Function\(|importScripts\(/.test(js), `dynamic code in ${file}`);
-    assert.ok(!js.includes('innerHTML'), `innerHTML in ${file}`);
+    assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(js), `HTML sink in ${file}`);
   }
 });
 

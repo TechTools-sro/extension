@@ -2,9 +2,10 @@ import { icon, send } from './lib/ui.js';
 import { strings } from './lib/i18n.js';
 import { activityPanel } from './popup-activity.js';
 import { cloudPanel } from './popup-cloud.js';
+import { mailPanel } from './popup-mail.js';
 
-const PANELS = { activity: activityPanel, cloud: cloudPanel };
-const LABELS = strings({ activity: 'Activity', cloud: 'Cloud' }, { activity: 'Aktivita', cloud: 'Cloud' });
+const PANELS = { activity: activityPanel, mail: mailPanel, cloud: cloudPanel };
+const LABELS = strings({ activity: 'Activity', mail: 'Mail', cloud: 'Cloud' }, { activity: 'Aktivita', mail: 'Mail', cloud: 'Cloud' });
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 let current = null;
 

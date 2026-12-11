@@ -15,12 +15,34 @@
 
   <nav class="tabs" role="tablist" aria-label="Magic Extension">
     <button type="button" class="tab" id="tabActivity" role="tab" aria-selected="true" aria-controls="activityView" data-tab="activity"><span class="tab-name">Activity</span></button>
-    <button type="button" class="tab" id="tabCloud" role="tab" aria-selected="false" aria-controls="cloudView" data-tab="cloud" tabindex="-1"><span class="tab-name">Cloud</span><span id="cloudAccount" class="tab-account"></span></button>
+    <button type="button" class="tab" id="tabMail" role="tab" aria-selected="false" aria-controls="mailView" data-tab="mail" tabindex="-1"><span class="tab-name">Mail</span></button>
+    <button type="button" class="tab" id="tabCloud" role="tab" aria-selected="false" aria-controls="cloudView" data-tab="cloud" tabindex="-1"><span class="tab-name">Cloud</span></button>
   </nav>
+
+  <section class="view cloud-view" id="mailView" role="tabpanel" aria-labelledby="tabMail" hidden>
+    <div class="cloud-head">
+      <div class="head-text">
+        <h2 id="mailTitle">Inbox</h2>
+        <span id="mailAccount" class="head-sub"></span>
+      </div>
+      <a id="mailOpen" class="cloud-mail" href="https://techtools.cz/tools/mail/" target="_blank" rel="noopener">Open Mail</a>
+    </div>
+    <div class="cloud-scroll">
+      <span class="cloud-hero" id="mailHero" aria-hidden="true"></span>
+      <p id="mailNotice" class="note cloud-notice" role="status"></p>
+      <ul id="mailList" class="cloud-list mail-list" aria-labelledby="mailTitle"></ul>
+      <button id="mailRetry" class="btn cloud-wide" type="button" hidden>Try again</button>
+      <a id="mailSignIn" class="btn btn-primary cloud-wide" href="https://techtools.cz/?signin=open&amp;return=%2Ftools%2Fmail%2F" target="_blank" rel="noopener" hidden>Sign in to TechTools</a>
+      <a id="mailCreate" class="btn cloud-wide" href="https://techtools.cz/tools/mail/" target="_blank" rel="noopener" hidden>Get a mailbox</a>
+    </div>
+  </section>
 
   <section class="view cloud-view" id="cloudView" role="tabpanel" aria-labelledby="tabCloud" hidden>
     <div class="cloud-head">
-      <h2 id="cloudTitle">TechTools Cloud</h2>
+      <div class="head-text">
+        <h2 id="cloudTitle">TechTools Cloud</h2>
+        <span id="cloudAccount" class="head-sub"></span>
+      </div>
       <a id="cloudMail" class="cloud-mail" href="https://techtools.cz/tools/mail/#cloud-space" target="_blank" rel="noopener" hidden>Open in Mail</a>
     </div>
     <div class="cloud-scroll">

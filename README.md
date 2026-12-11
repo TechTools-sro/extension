@@ -25,6 +25,12 @@ that your stats do not silently change.
 
 The popup shows the account signed in on techtools.cz in this browser profile. If your account needs Premium, **Get Premium** opens TechTools Mail to activate your free lifetime 5 GB with your name and phone number. With Premium, open the **Cloud** tab to browse and download your files, including additional pages. Each file shows its type, size and upload date, and an incomplete upload shows its progress. **Share** creates a one-year Paste Share link to a copy of a completed file from 1 byte to 250 MiB. Copy the link in the popup. Uploads and file management are in **Open in Mail**.
 
+The Mail tab shows the ten newest messages of your TechTools Mail inbox: sender, subject, date and an unread mark, never a
+message body. A row opens that message in TechTools Mail. If you are signed in to TechTools but not to Mail, the tab runs the
+same single sign-on as the Mail page. Senders and subjects stay in the popup's memory and are gone when it closes. Once the tab
+has seen your inbox, the toolbar badge shows the unread count, refreshed every 5 minutes from `/mail-api/unseen`. Only that
+number and a flag are stored. The first answer that says you are signed out clears the badge and stops the refresh.
+
 TechTools Cloud works when Activity is off. The popup reads your account and file list straight from techtools.cz with your
 browser's TechTools sign-in, rechecks the account when it gets focus, and keeps names and files in memory only. Only the chosen
 tab is saved. A download opens the file address in a background tab, which Chrome turns into a download and closes. **Share** is
