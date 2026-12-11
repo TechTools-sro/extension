@@ -3,12 +3,13 @@ import { strings } from './lib/i18n.js';
 import { activityPanel } from './popup-activity.js';
 import { cloudPanel } from './popup-cloud.js';
 import { mailPanel } from './popup-mail.js';
+import { passPanel } from './popup-pass.js';
 import { toolsPanel } from './popup-tools.js';
 
-const PANELS = { tools: toolsPanel, mail: mailPanel, cloud: cloudPanel, activity: activityPanel };
+const PANELS = { tools: toolsPanel, mail: mailPanel, cloud: cloudPanel, pass: passPanel, activity: activityPanel };
 const LABELS = strings(
-  { tools: 'Tools', mail: 'Mail', cloud: 'Cloud', activity: 'Activity' },
-  { tools: 'Nástroje', mail: 'Mail', cloud: 'Cloud', activity: 'Aktivita' },
+  { tools: 'Tools', mail: 'Mail', cloud: 'Cloud', pass: 'Pass', activity: 'Activity' },
+  { tools: 'Nástroje', mail: 'Mail', cloud: 'Cloud', pass: 'Pass', activity: 'Aktivita' },
 );
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 let current = null;

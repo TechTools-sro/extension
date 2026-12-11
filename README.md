@@ -29,7 +29,8 @@ asking again, and leaves the private-network setting off so that your stats do n
 | Permission | When | Why |
 |---|---|---|
 | `https://techtools.cz/*` | Install | Read your account, mail list, files and the tool catalog from techtools.cz with your sign-in |
-| `storage`, `alarms` | Install, no prompt | Settings, the Activity queue, the cached catalog, the unread badge refresh |
+| `storage`, `alarms`, `scripting` | Install, no prompt | Settings, the Activity queue, the cached catalog, the unread badge refresh, Pass page scripts (they run only on sites you allowed) |
+| `https://*/*` | When you click Allow on websites in Pass | Fill passwords and save and use passkeys on websites. Remove it in Chrome's extension details to stop Pass on websites |
 | `tabs`, `idle`, `webNavigation` | When you turn Activity on | Activity time per page. Given back when you turn it off |
 | `downloads` | When you turn on download counts | Count and bytes per day. Given back when you turn Activity off |
 
@@ -69,6 +70,22 @@ on techtools.cz in the background and closes it again when the share or the uplo
 in 2 MiB pieces and the helper page sends them, the same chunked upload TechTools Mail uses. Files waiting for upload stay in
 the extension's own storage (IndexedDB) and are removed when their upload ends. A worker that stopped resumes them on the same
 reservation. File names and progress are kept in the worker's memory only.
+
+## TechTools Pass
+
+Passwords and passkeys, kept in your TechTools account and encrypted on your device first.
+
+- **Create Pass** with a master password (at least 10 characters). It derives a key on this device (PBKDF2-SHA256, 600 000 rounds) that
+  unwraps a random vault key. Every item is sealed with that key (AES-256-GCM). TechTools stores only ciphertext and never sees the
+  master password, so **nobody can recover a forgotten master password**: the only way out is to erase Pass and start again.
+- **Unlocked** Pass keeps the vault key in the browser's session memory for 4 hours, until you click Lock, or until the browser closes.
+- **Passwords:** add, edit, search, copy the username or password, generate a strong password, and **Fill in** on the open page.
+  A login fills only on its own site and its subdomains: the worker reads the tab's address itself.
+- **Passkeys:** after **Allow on websites**, a site that creates a passkey shows a TechTools Pass card on the page: save it in Pass or use
+  another device. On sign-in, the card lists your passkeys for that site. Locked Pass, a site with nothing in Pass, a security key
+  request or "use another device" all fall through to Chrome's own passkey dialog. Passkeys are ES256, synced, without attestation;
+  the private key never leaves the service worker and the popup never sees it. Autofill passkey prompts (conditional mediation) and
+  passkeys inside frames go to Chrome.
 
 ## Activity
 
@@ -143,6 +160,10 @@ at most 200 rows and removes only what the server answered. A 1-minute alarm cap
 | `lib/links.js` | Every address the popup opens, built from constants and checked ids |
 | `lib/catalog.js` | Tool catalog parsing, search and the cache |
 | `lib/mail.js`, `lib/mail-watch.js`, `lib/badge.js` | Mail list shaping, the unread badge refresh, the badge text |
+| `lib/pass-crypto.js` | Pass key derivation, vault key wrapping, item sealing, the password generator |
+| `lib/pass-passkeys.js` | Pass as a passkey authenticator: authenticator data, CBOR, ES256 signatures, the relying party check |
+| `lib/pass-worker.js` | Pass in the worker: the session key, `/pass-api`, filling a login, answering confirmed passkey requests |
+| `pass-content.js`, `pass-webauthn.js` | Only on sites you allowed: the fill target and the passkey card (closed shadow root, real clicks only), and the page-world hook of `navigator.credentials` |
 | `popup*.js` | The popup: one module per tab |
 
 There is no build step and the extension has no dependencies. `package.json` exists only for the tests.

@@ -17,6 +17,7 @@
     <button type="button" class="tab" id="tabTools" role="tab" aria-selected="true" aria-controls="toolsView" data-tab="tools"><span class="tab-name">Tools</span></button>
     <button type="button" class="tab" id="tabMail" role="tab" aria-selected="false" aria-controls="mailView" data-tab="mail" tabindex="-1"><span class="tab-name">Mail</span></button>
     <button type="button" class="tab" id="tabCloud" role="tab" aria-selected="false" aria-controls="cloudView" data-tab="cloud" tabindex="-1"><span class="tab-name">Cloud</span></button>
+    <button type="button" class="tab" id="tabPass" role="tab" aria-selected="false" aria-controls="passView" data-tab="pass" tabindex="-1"><span class="tab-name">Pass</span></button>
     <button type="button" class="tab" id="tabActivity" role="tab" aria-selected="false" aria-controls="activityView" data-tab="activity" tabindex="-1"><span class="tab-name">Activity</span></button>
   </nav>
 
@@ -109,6 +110,61 @@
       <button id="cloudShareCopy" type="button" class="btn btn-primary" hidden>Copy link</button>
       <button id="cloudShareClose" type="button" class="btn" autofocus>Close</button>
     </div>
+  </dialog>
+
+  <section class="view cloud-view" id="passView" role="tabpanel" aria-labelledby="tabPass" hidden>
+    <div class="cloud-head">
+      <div class="head-text">
+        <h2 id="passTitle">TechTools Pass</h2>
+        <span id="passAccount" class="head-sub"></span>
+      </div>
+      <div class="pass-head-actions">
+        <button id="passAdd" class="btn" type="button" hidden></button>
+        <button id="passLock" class="btn" type="button" hidden></button>
+      </div>
+    </div>
+    <div class="cloud-scroll">
+      <p id="passNotice" class="note cloud-notice" role="status"></p>
+      <a id="passSignIn" class="btn btn-primary cloud-wide" href="https://techtools.cz/?signin=open" target="_blank" rel="noopener" hidden>Sign in to TechTools</a>
+      <button id="passRetry" class="btn cloud-wide" type="button" hidden>Try again</button>
+      <form id="passGate" class="pass-gate" hidden>
+        <p id="passGateText" class="pass-gate-text"></p>
+        <label class="pass-label"><span id="passMasterLabel"></span><input id="passMaster" type="password" autocomplete="current-password" minlength="10" required></label>
+        <label id="passRepeatRow" class="pass-label" hidden><span id="passRepeatLabel"></span><input id="passRepeat" type="password" autocomplete="new-password"></label>
+        <p id="passGateError" class="note note-bad" role="alert"></p>
+        <button id="passGateGo" class="btn btn-primary cloud-wide" type="submit"></button>
+        <button id="passForgot" class="link" type="button" hidden></button>
+      </form>
+      <div id="passVault" hidden>
+        <div id="passSites" class="pass-sites" hidden>
+          <p id="passSitesText"></p>
+          <button id="passSitesOn" class="btn btn-primary" type="button"></button>
+        </div>
+        <input id="passSearch" class="pass-search" type="search" autocomplete="off">
+        <ul id="passList" class="cloud-list" aria-labelledby="passTitle"></ul>
+      </div>
+    </div>
+    <div id="passToast" class="up-toast" role="status" hidden></div>
+  </section>
+
+  <dialog id="passEdit" aria-labelledby="passEditTitle" class="pass-dialog">
+    <form id="passEditForm" method="dialog">
+      <h2 id="passEditTitle"></h2>
+      <label class="pass-label"><span id="passNameLabel"></span><input id="passName" type="text" maxlength="200" autocomplete="off"></label>
+      <label class="pass-label"><span id="passUrlLabel"></span><input id="passUrl" type="text" maxlength="2000" autocomplete="off" placeholder="https://"></label>
+      <label class="pass-label"><span id="passUserLabel"></span><input id="passUser" type="text" maxlength="500" autocomplete="off"></label>
+      <label class="pass-label"><span id="passPasswordLabel"></span>
+        <span class="pass-secret"><input id="passPassword" type="password" maxlength="1000" autocomplete="new-password"><button id="passShow" class="icon-btn" type="button"></button><button id="passGenerate" class="icon-btn" type="button"></button></span>
+      </label>
+      <label class="pass-label"><span id="passNotesLabel"></span><textarea id="passNotes" maxlength="10000" rows="3"></textarea></label>
+      <p id="passEditError" class="note note-bad" role="alert"></p>
+      <div class="cloud-share-actions">
+        <button id="passDelete" class="btn btn-danger" type="button" hidden></button>
+        <span class="pass-grow"></span>
+        <button id="passCancel" class="btn" type="button"></button>
+        <button id="passSave" class="btn btn-primary" type="submit"></button>
+      </div>
+    </form>
   </dialog>
 
   <div class="view" id="activityView" role="tabpanel" aria-labelledby="tabActivity" hidden>

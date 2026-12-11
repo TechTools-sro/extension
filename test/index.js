@@ -15,3 +15,4 @@ import './links.test.js';
 import './mail.test.js';
 import './catalog.test.js';
 import './cloud-upload.test.js';
+import './pass.test.js';
