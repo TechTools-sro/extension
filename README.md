@@ -25,7 +25,11 @@ that your stats do not silently change.
 
 The popup shows the account signed in on techtools.cz in this browser profile. If your account needs Premium, **Get Premium** opens TechTools Mail to activate your free lifetime 5 GB with your name and phone number. With Premium, open the **Cloud** tab to browse and download your files, including additional pages. Each file shows its type, size and upload date, and an incomplete upload shows its progress. **Share** creates a one-year Paste Share link to a copy of a completed file from 1 byte to 250 MiB. Copy the link in the popup. Uploads and file management are in **Open in Mail**.
 
-TechTools Cloud works when activity tracking is off. The open popup refreshes the session and drops its file list on sign-out, account switch or loss of focus. Only the chosen tab (Activity or Cloud) is saved. Downloads go straight from TechTools to the browser. If no TechTools tab is open, the extension uses a temporary background tab on techtools.cz for the first-party file API and closes it when you leave the Cloud tab or close the popup. Linking a browsing-history source is a separate choice on the dashboard.
+TechTools Cloud works when Activity is off. The popup reads your account and file list straight from techtools.cz with your
+browser's TechTools sign-in, rechecks the account when it gets focus, and keeps names and files in memory only. Only the chosen
+tab is saved. A download opens the file address in a background tab, which Chrome turns into a download and closes. **Share** is
+the one write: the server accepts it only from a techtools.cz page, so the extension opens a script-free helper page on
+techtools.cz in the background for that one request and closes it again.
 
 ## What is collected
 

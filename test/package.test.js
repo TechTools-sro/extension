@@ -26,9 +26,11 @@ test('manifest matches the contract', () => {
   assert.deepEqual(manifest.optional_permissions, ['tabs', 'idle', 'webNavigation', 'downloads']);
   assert.deepEqual(manifest.host_permissions, ['https://techtools.cz/*']);
   assert.ok(!JSON.stringify(manifest).includes('brain'), 'no admin console host');
-  assert.equal(manifest.content_scripts.length, 1);
-  assert.deepEqual(manifest.content_scripts[0].matches, ['https://techtools.cz/*']);
-  assert.equal(manifest.content_scripts[0].all_frames, undefined);
+  assert.deepEqual(manifest.content_scripts.map((entry) => [entry.matches, entry.js]), [
+    [['https://techtools.cz/tools/magic-extension/app*'], ['content.js']],
+    [['https://techtools.cz/tools/magic-extension/session.html'], ['cloud-bridge.js']],
+  ], 'scripts run on two techtools.cz pages and nowhere else');
+  assert.ok(manifest.content_scripts.every((entry) => entry.all_frames === undefined));
   assert.equal(manifest.background.type, 'module');
   assert.equal(manifest.background.service_worker, 'background.js');
   assert.ok(!JSON.stringify(manifest).includes('<all_urls>'));
@@ -37,7 +39,7 @@ test('manifest matches the contract', () => {
 });
 
 test('every file the manifest names exists', () => {
-  const files = [manifest.background.service_worker, manifest.action.default_popup, manifest.options_page, ...manifest.content_scripts[0].js, ...Object.values(manifest.icons), ...Object.values(manifest.action.default_icon), 'welcome.html', 'README.md', 'LICENSE'];
+  const files = [manifest.background.service_worker, manifest.action.default_popup, manifest.options_page, ...manifest.content_scripts.flatMap((entry) => entry.js), ...Object.values(manifest.icons), ...Object.values(manifest.action.default_icon), 'welcome.html', 'README.md', 'LICENSE'];
   for (const file of files) assert.ok(statSync(path.join(ROOT, file)).isFile(), file);
 });
 
@@ -45,6 +47,7 @@ test('background.js stays a thin module', () => {
   const source = readFileSync(path.join(ROOT, 'background.js'), 'utf8');
   assert.ok(source.split('\n').length < 10);
   assert.ok(source.includes("from './lib/tracker.js'"));
+  assert.ok(source.includes("from './lib/cloud-session.js'"));
 });
 
 test('no em dash anywhere and no emoji in the shipped files', () => {

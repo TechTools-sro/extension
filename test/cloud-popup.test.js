@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fileKind, formatDate, formatSize, shareable, splitName, uploadShare, SHARE_MAX_BYTES } from '../lib/cloud-format.js';
+import { fileKind, formatDate, formatSize, shapeAccount, shapeFiles, shareable, splitName, uploadShare, SHARE_MAX_BYTES } from '../lib/cloud-format.js';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const MiB = 1024 ** 2;
@@ -75,10 +75,38 @@ test('file rows use icon buttons with labels and the popup stores only the chose
   const js = read('popup-cloud.js');
   assert.match(js, /setAttribute\('aria-label', label \+ ' ' \+ file\.name\)/);
   assert.match(js, /name\.title = file\.name/);
-  const writes = [...js.matchAll(/chrome\.storage\.local\.set\(([^)]*)\)/g)].map(match => match[1]);
+  const popupFiles = ['popup.js', 'popup-cloud.js', 'popup-activity.js'].map(read).join('\n');
+  const writes = [...popupFiles.matchAll(/chrome\.storage\.local\.set\(([^)]*)\)/g)].map(match => match[1]);
   assert.deepEqual(writes, ['{ popupTab: name }']);
-  assert.ok(!/storage\.(session|sync)/.test(js));
+  assert.ok(!/storage\.(session|sync)/.test(popupFiles));
   const css = read('popup.css');
   assert.match(css, /\.icon-btn \{[^}]*width: 44px; height: 44px;/);
   assert.match(css, /\.tab \{[^}]*min-height: 46px;/);
+});
+
+test('Cloud reads go straight to techtools.cz from the popup, and only Share uses the worker', () => {
+  const js = read('popup-cloud.js');
+  assert.match(js, /fetch\(API \+ path, \{ credentials: 'include', cache: 'no-store', redirect: 'error'/);
+  assert.match(js, /const API = 'https:\/\/techtools\.cz';/);
+  assert.ok(!js.includes('tabs.query'), 'no walk over the user tabs');
+  assert.match(js, /cloudDownloadUrl\(file\.id, account\)/);
+  assert.match(js, /postMessage\(\{ view: 'share', seq, account, file \}\)/);
+});
+
+test('the account answer keeps only id and display name, the file list only the row fields', () => {
+  assert.deepEqual(shapeAccount({ id: 7, username: 'sample', display_name: 'Sample User', email: 'private@techtools.cz', admin: true }), { id: 7, name: 'Sample User' });
+  assert.deepEqual(shapeAccount({ id: 7, username: 'sample', display_name: '' }), { id: 7, name: 'sample' });
+  for (const bad of [null, {}, { id: '7', username: 'x' }, { id: 0, username: 'x' }, { id: 7 }]) assert.equal(shapeAccount(bad), null);
+  const list = shapeFiles({ files: [
+    { id: 9, name: 'a.pdf', size_bytes: 10, uploaded_bytes: 10, complete: true, created_at: '2026-11-30T09:12:00Z', storage_key: 'private', mime_type: 'x' },
+    { id: -1, name: 'bad' }, { id: 3 }, { id: 4, name: 'x'.repeat(400), size_bytes: 'big' },
+  ], next_before: 9, storage_available: true });
+  assert.deepEqual(list.files[0], { id: 9, name: 'a.pdf', size: 10, uploaded: 10, complete: true, created: '2026-11-30T09:12:00Z' });
+  assert.equal(list.files.length, 2);
+  assert.equal(list.files[1].name.length, 255);
+  assert.equal(list.files[1].size, 0);
+  assert.equal(list.next, 9);
+  assert.equal(shapeFiles({ files: [], next_before: 'x', storage_available: false }).next, null);
+  assert.equal(shapeFiles({ files: [] }).available, true);
+  assert.equal(shapeFiles({ nope: 1 }), null);
 });

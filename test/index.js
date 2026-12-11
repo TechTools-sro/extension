@@ -10,3 +10,5 @@ import './content.test.js';
 import './package.test.js';
 import './cloud-bridge.test.js';
 import './cloud-popup.test.js';
+import './cloud-session.test.js';
+import './links.test.js';
