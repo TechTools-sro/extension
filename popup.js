@@ -49,39 +49,53 @@ for (const button of tabs) {
   });
 }
 
-// Files dropped anywhere on the popup go to TechTools Cloud through the uploader, never into the popup itself.
-const DROP_TEXT = strings({ text: 'Drop to upload to TechTools Cloud', folders: 'Folders are skipped. Drop the files inside them.' }, { text: 'Pusťte a nahraje se do TechTools Cloud', folders: 'Složky se přeskočí. Přetáhněte soubory z nich.' });
+// Files dropped anywhere on the popup go to TechTools Cloud, never into the popup itself. Every drag is cancelled, because
+// one Chrome does not report as files (a file manager's link to a file on Linux) would otherwise open the file in the popup.
+const DROP_TEXT = strings(
+  { text: 'Drop to upload to TechTools Cloud', folders: 'Folders are skipped. Drop the files inside them.', none: 'The browser did not hand over this file. Use Choose files.' },
+  { text: 'Pusťte a nahraje se do TechTools Cloud', folders: 'Složky se přeskočí. Přetáhněte soubory z nich.', none: 'Prohlížeč tento soubor nepředal. Použijte Vybrat soubory.' },
+);
 const cover = document.getElementById('dropCover');
 document.getElementById('dropText').textContent = DROP_TEXT.text;
 let dragDepth = 0;
-const carriesFiles = event => [...(event.dataTransfer?.types ?? [])].includes('Files');
-document.addEventListener('dragenter', (event) => {
-  if (!carriesFiles(event)) return;
-  event.preventDefault();
-  if (++dragDepth === 1) { cover.hidden = false; document.body.classList.add('is-dragging'); }
-});
-document.addEventListener('dragover', (event) => {
-  if (!carriesFiles(event)) return;
-  event.preventDefault();
-  event.dataTransfer.dropEffect = 'copy';
-});
-document.addEventListener('dragleave', () => {
-  dragDepth = Math.max(0, dragDepth - 1);
-  if (!dragDepth) { cover.hidden = true; document.body.classList.remove('is-dragging'); }
-});
-document.addEventListener('drop', (event) => {
-  event.preventDefault();
+// Text dragged into the search box stays allowed.
+const intoTextField = event => event.target instanceof HTMLInputElement && event.target.type !== 'file' && !(event.dataTransfer?.types ?? []).includes('Files');
+function endDrag() {
   dragDepth = 0;
   cover.hidden = true;
   document.body.classList.remove('is-dragging');
-  if (!carriesFiles(event)) return;
+}
+window.addEventListener('dragenter', (event) => {
+  if (intoTextField(event)) return;
+  event.preventDefault();
+  if (++dragDepth === 1) { cover.hidden = false; document.body.classList.add('is-dragging'); }
+}, true);
+window.addEventListener('dragover', (event) => {
+  if (intoTextField(event)) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+}, true);
+window.addEventListener('dragleave', () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth) endDrag();
+}, true);
+window.addEventListener('dragend', endDrag, true);
+window.addEventListener('drop', (event) => {
+  if (intoTextField(event)) return;
+  event.preventDefault();
+  endDrag();
+  const transfer = event.dataTransfer;
+  if (!transfer) return;
   // A folder arrives without readable bytes, so it is left out.
-  const entries = [...event.dataTransfer.items].filter(item => item.kind === 'file');
-  const files = entries.filter(item => !item.webkitGetAsEntry?.()?.isDirectory).map(item => item.getAsFile()).filter(Boolean);
+  const entries = [...transfer.items].filter(item => item.kind === 'file');
+  let files = entries.filter(item => !item.webkitGetAsEntry?.()?.isDirectory).map(item => item.getAsFile()).filter(Boolean);
+  if (!entries.length) files = [...transfer.files];
   show('cloud', true);
-  cloudPanel.upload(files);
-  if (files.length < entries.length) document.getElementById('cloudNotice').textContent = DROP_TEXT.folders;
-});
+  if (files.length) cloudPanel.upload(files);
+  const notice = document.getElementById('cloudNotice');
+  if (!files.length) notice.textContent = entries.length ? DROP_TEXT.folders : DROP_TEXT.none;
+  else if (files.length < entries.length) notice.textContent = DROP_TEXT.folders;
+}, true);
 
 document.getElementById('openOptions').addEventListener('click', () => {
   chrome.runtime.openOptionsPage();

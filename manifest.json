@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "TechTools",
   "short_name": "TechTools",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "TechTools in your toolbar: all tools, your latest mail, TechTools Cloud with drag-and-drop upload and optional browsing time.",
   "minimum_chrome_version": "110",
   "incognito": "not_allowed",
