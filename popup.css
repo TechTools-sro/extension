@@ -46,6 +46,7 @@ body { display: flex; flex-direction: column; height: 600px; padding: 14px 14px 
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .sync-note { min-height: 20px; margin: 8px 0 10px; }
 .wide { width: 100%; }
+.turn-off { display: block; margin: 6px auto 0; color: var(--ink-soft); }
 
 .foot { display: flex; flex: none; align-items: center; justify-content: space-between; margin-top: 4px; color: var(--ink-faint); font-size: 12.5px; }
 .link { min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; font-size: 13px; }

@@ -1,4 +1,4 @@
-import { byId, renderExclusions, renderSample, send, setNote } from './lib/ui.js';
+import { byId, renderExclusions, renderSample, requestActivityAccess, send, setNote } from './lib/ui.js';
 import { normalizeDomainInput } from './lib/sanitize.js';
 
 const TOGGLES = ['domainOnly', 'sendTitles', 'skipPrivateHosts'];
@@ -33,13 +33,18 @@ function addExclusion(event) {
 function showStarted() {
   const button = byId('start');
   button.disabled = true;
-  button.textContent = 'Tracking is on';
+  button.textContent = 'Activity is on';
   setNote(byId('startNote'), { text: 'Open the dashboard while signed in and press Link to connect this browser.', tone: 'ok' });
   byId('dashboard').hidden = false;
 }
 
 async function start() {
   const button = byId('start');
+  const granted = await requestActivityAccess();
+  if (!granted) {
+    setNote(byId('startNote'), { text: 'Chrome did not grant access to your tabs, so Activity stays off. Nothing was recorded.', tone: 'bad' });
+    return;
+  }
   button.disabled = true;
   const reply = await send('giveConsent', { settings: chosen });
   if (reply?.ok) {
@@ -61,7 +66,15 @@ async function init() {
   byId('start').addEventListener('click', start);
   render();
   const status = await send('status');
-  if (status?.consented) showStarted();
+  if (status?.consented && !status.needsPermission) showStarted();
+  if (status?.turnedOff) {
+    const saved = await send('getSettings');
+    if (saved?.ok) {
+      for (const name of TOGGLES) chosen[name] = saved.settings[name];
+      chosen.excludedDomains = [...saved.settings.excludedDomains];
+      render();
+    }
+  }
 }
 
 init();

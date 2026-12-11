@@ -1,19 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FakeBrowser, okResponse, startedBrowser } from './support/fake-browser.js';
+import { FakeBrowser, okResponse, startedBrowser, TRACKING } from './support/fake-browser.js';
 
-test('fresh install: opens the welcome page and records and sends nothing', async () => {
+test('fresh install: Activity is off, no tab opens, no browsing permission is held and nothing is recorded or sent', async () => {
   const b = new FakeBrowser();
   await b.boot();
   await b.fire('runtime.onInstalled', { reason: 'install' });
-  assert.deepEqual(b.createdTabs, [`chrome-extension://${b.chrome.runtime.id}/welcome.html`]);
+  assert.deepEqual(b.createdTabs, [], 'no welcome tab is forced');
+  assert.equal(b.chrome.idle, undefined);
+  assert.equal(b.chrome.webNavigation, undefined);
 
   const tab = await b.openTab({ url: 'https://before.example/', title: 'Before', active: true });
   await b.commit(tab.id, 'https://before.example/page', { title: 'Before page' });
   await b.setAudible(tab.id, true);
   await b.advance(30 * 60000);
   await b.restartWorker();
-  await b.fire('alarms.onAlarm', { name: 'mx-flush' });
 
   assert.deepEqual(b.requests, [], 'not one request');
   assert.equal(b.local.data.userId, undefined, 'no id before consent');
@@ -21,7 +22,101 @@ test('fresh install: opens the welcome page and records and sends nothing', asyn
   assert.deepEqual(b.alarms.size, 0, 'no alarm wakes the worker before consent');
   const stored = JSON.stringify(b.local.data) + JSON.stringify(b.session.data);
   assert.ok(!stored.includes('before.example'));
+  assert.equal(b.badgeText, '', 'Activity off is normal, not a warning');
+  const status = await b.message({ action: 'status' });
+  assert.equal(status.consented, false);
+  assert.equal(status.needsPermission, false);
+});
+
+test('consent without the browser permissions is refused and records nothing', async () => {
+  const b = new FakeBrowser();
+  await b.boot();
+  b.addTab({ url: 'https://current.example/', active: true });
+  const reply = await b.consent({}, { grant: false });
+  assert.deepEqual(reply, { ok: false, error: 'permission' });
+  assert.equal(b.local.data.consent, undefined);
+  assert.equal(b.local.data.userId, undefined);
+  assert.equal(b.alarms.size, 0);
+});
+
+test('turning Activity off sends what is queued, keeps the id, stops recording and gives the permissions back', async () => {
+  const b = await startedBrowser();
+  b.grantedPermissions.add('downloads');
+  const id = b.local.data.userId;
+  const tab = await b.openTab({ url: 'about:blank', active: true });
+  await b.commit(tab.id, 'https://on.example/', { title: 'On' });
+  await b.advance(30000);
+  const reply = await b.message({ action: 'disableActivity' });
+  assert.deepEqual(reply, { ok: true, pending: 0 });
+  assert.ok(b.sentRows('timeSpent').some((row) => row.data.domain === 'on.example'), 'the open segment was sent');
+  assert.equal(b.local.data.userId, id);
+  assert.equal(b.local.data.consent.given, false);
+  assert.equal(b.local.data.consent.source, 'off');
+  assert.equal(b.local.data.settings.downloads, false);
+  assert.deepEqual([...b.grantedPermissions], []);
+  assert.equal(b.alarms.size, 0);
+  assert.equal(b.badgeText, '');
+  const sent = b.requests.length;
+  await b.commit(tab.id, 'https://off.example/', { title: 'Off' });
+  await b.advance(10 * 60000);
+  await b.restartWorker();
+  assert.equal(b.requests.length, sent, 'nothing after off');
+  assert.ok(!JSON.stringify(b.local.data).includes('off.example'));
+  const status = await b.message({ action: 'status' });
+  assert.equal(status.consented, false);
+  assert.equal(status.turnedOff, true);
+});
+
+test('a turned off install is not mistaken for a 1.x update on the next boot', async () => {
+  const b = await startedBrowser();
+  await b.message({ action: 'disableActivity' });
+  await b.restartBrowser();
+  assert.equal(b.local.data.consent.given, false);
+  assert.equal((await b.message({ action: 'status' })).consented, false);
+});
+
+test('turning Activity on again keeps the same id', async () => {
+  const b = await startedBrowser();
+  const id = b.local.data.userId;
+  await b.message({ action: 'disableActivity' });
+  b.addTab({ url: 'https://again.example/', active: true });
+  const reply = await b.consent();
+  assert.equal(reply.ok, true);
+  assert.equal(b.local.data.userId, id);
+  assert.equal(b.local.data.consent.given, true);
+  assert.equal(b.session.data.liveState.segment.url, 'https://again.example/');
+});
+
+test('an update that finds consent but not the permissions asks in the popup and records nothing until they come back', async () => {
+  const b = new FakeBrowser();
+  Object.assign(b.local.data, { userId: 'user_' + 'a'.repeat(32), consent: { given: true, at: '2026-11-04T09:00:00.000Z', source: 'welcome' }, outbox: [] });
+  const tab = b.addTab({ url: 'https://waiting.example/', title: 'Waiting', active: true });
+  await b.boot();
+  await b.fire('runtime.onInstalled', { reason: 'update', previousVersion: '2.1.5' });
+  const status = await b.message({ action: 'status' });
+  assert.equal(status.consented, true);
+  assert.equal(status.needsPermission, true);
   assert.equal(b.badgeText, '!');
+  assert.equal(b.session.data.liveState.segment, null);
+  assert.equal(b.local.data.userId, 'user_' + 'a'.repeat(32), 'the id is kept');
+  assert.deepEqual([...b.alarms.keys()].sort(), ['mx-flush', 'mx-heartbeat'], 'queued rows still go out');
+  await b.grant(TRACKING);
+  assert.equal(b.session.data.liveState.segment.url, 'https://waiting.example/');
+  assert.equal(b.badgeText, '');
+  await b.commit(tab.id, 'https://waiting.example/next', { title: 'Next' });
+  assert.ok(b.everRows('pageVisit').length >= 1);
+});
+
+test('permissions taken away in chrome://extensions stop recording at once and keep consent', async () => {
+  const b = await startedBrowser();
+  const tab = await b.openTab({ url: 'about:blank', active: true });
+  await b.commit(tab.id, 'https://cut.example/', { title: 'Cut' });
+  await b.advance(20000);
+  await b.revoke(['webNavigation']);
+  assert.equal(b.session.data.liveState.segment, null);
+  assert.ok(b.everRows('timeSpent').some((row) => row.data.domain === 'cut.example'), 'time up to the cut is kept');
+  assert.equal(b.badgeText, '!');
+  assert.equal(b.local.data.consent.given, true);
 });
 
 test('fresh install: a reload does not open the welcome page again once consented', async () => {
@@ -75,7 +170,7 @@ test('consent is stored: a restart keeps tracking and never asks again', async (
 });
 
 test('update from 1.x: keeps tracking without asking, keeps the id, migrates the queue, drops the token', async () => {
-  const b = new FakeBrowser();
+  const b = new FakeBrowser({ granted: TRACKING });
   Object.assign(b.local.data, {
     userId: 'user_1716800000000_abc123xyz',
     isPaused: false,
@@ -115,7 +210,7 @@ test('update from 1.x: keeps tracking without asking, keeps the id, migrates the
 });
 
 test('update from 1.x: private hosts stay tracked until the person turns the setting on', async () => {
-  const b = new FakeBrowser();
+  const b = new FakeBrowser({ granted: TRACKING });
   Object.assign(b.local.data, { userId: 'user_1716800000000_abc123xyz' });
   const tab = b.addTab({ url: 'http://192.168.1.10/admin', title: 'Router', active: true });
   await b.boot();
@@ -140,7 +235,7 @@ test('extension reload or update: the mirror is recovered although the browser d
 });
 
 test('update from 1.x: a paused install stays paused', async () => {
-  const b = new FakeBrowser();
+  const b = new FakeBrowser({ granted: TRACKING });
   Object.assign(b.local.data, { userId: 'user_1716800000000_abc123xyz', isPaused: true });
   b.addTab({ url: 'https://old.example/', active: true });
   await b.boot();

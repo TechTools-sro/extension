@@ -2,6 +2,7 @@ import { startWorker } from '../../lib/tracker.js';
 
 export const RUNTIME_ID = 'abcdefghijklmnopabcdefghijklmnop';
 export const WINDOW_NONE = -1;
+export const TRACKING = ['tabs', 'idle', 'webNavigation'];
 
 function clone(value) {
   return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
@@ -54,7 +55,7 @@ export function okResponse(body, status = 200) {
 
 // A browser whose tabs, windows, storage and clock outlive any worker instance, as in real Chrome.
 export class FakeBrowser {
-  constructor({ start = Date.UTC(2026, 10, 4, 10, 0, 0) } = {}) {
+  constructor({ start = Date.UTC(2026, 10, 4, 10, 0, 0), granted = [] } = {}) {
     this.time = start;
     this.local = new StorageArea();
     this.session = new StorageArea();
@@ -71,7 +72,9 @@ export class FakeBrowser {
     this.server = (request) => this.defaultServer(request);
     this.platform = { os: 'linux', arch: 'x86-64', nacl_arch: 'x86-64' };
     this.createdTabs = [];
-    this.grantedPermissions = new Set();
+    this.grantedPermissions = new Set(granted);
+    this.permissionRequests = [];
+    this.allowPermissionRequests = true;
     this.downloadsApi = null;
     this.badgeText = null;
     this.worker = null;
@@ -157,13 +160,6 @@ export class FakeBrowser {
         clear: async (name) => browser.alarms.delete(name),
         onAlarm: event('alarms.onAlarm'),
       },
-      idle: {
-        setDetectionInterval: (seconds) => {
-          browser.idleInterval = seconds;
-        },
-        queryState: async () => browser.idleState,
-        onStateChanged: event('idle.onStateChanged'),
-      },
       action: {
         setBadgeText: async ({ text }) => {
           browser.badgeText = text;
@@ -172,6 +168,17 @@ export class FakeBrowser {
       },
       permissions: {
         contains: async ({ permissions }) => permissions.every((p) => browser.grantedPermissions.has(p)),
+        getAll: async () => ({ permissions: [...browser.grantedPermissions], origins: ['https://techtools.cz/*'] }),
+        request: async ({ permissions }) => {
+          browser.permissionRequests.push(permissions);
+          if (!browser.allowPermissionRequests) return false;
+          await browser.grant(permissions);
+          return true;
+        },
+        remove: async ({ permissions }) => {
+          await browser.revoke(permissions);
+          return true;
+        },
         onAdded: event('permissions.onAdded'),
         onRemoved: event('permissions.onRemoved'),
       },
@@ -209,22 +216,58 @@ export class FakeBrowser {
         onFocusChanged: event('windows.onFocusChanged'),
         onCreated: event('windows.onCreated'),
       },
-      webNavigation: {
+    };
+    browser.events = events;
+    browser.attachOptional(api);
+    return api;
+  }
+
+  // An optional API exists only once its permission is granted, as in Chrome.
+  attachOptional(api) {
+    const browser = this;
+    const event = (name) => {
+      this.events[name] = this.events[name] ?? new FakeEvent();
+      return this.events[name];
+    };
+    if (this.grantedPermissions.has('idle') && !api.idle) {
+      api.idle = {
+        setDetectionInterval: (seconds) => {
+          browser.idleInterval = seconds;
+        },
+        queryState: async () => browser.idleState,
+        onStateChanged: event('idle.onStateChanged'),
+      };
+    }
+    if (this.grantedPermissions.has('webNavigation') && !api.webNavigation) {
+      api.webNavigation = {
         onCommitted: event('webNavigation.onCommitted'),
         onHistoryStateUpdated: event('webNavigation.onHistoryStateUpdated'),
         onReferenceFragmentUpdated: event('webNavigation.onReferenceFragmentUpdated'),
         onCreatedNavigationTarget: event('webNavigation.onCreatedNavigationTarget'),
         onErrorOccurred: event('webNavigation.onErrorOccurred'),
-      },
-    };
-    if (browser.grantedPermissions.has('downloads')) {
+      };
+    }
+    if (this.grantedPermissions.has('downloads') && !api.downloads) {
       api.downloads = {
         onCreated: event('downloads.onCreated'),
         onChanged: event('downloads.onChanged'),
       };
     }
-    browser.events = events;
-    return api;
+  }
+
+  async grant(permissions) {
+    const added = permissions.filter((p) => !this.grantedPermissions.has(p));
+    for (const p of added) this.grantedPermissions.add(p);
+    if (!this.chrome || added.length === 0) return;
+    this.attachOptional(this.chrome);
+    await this.fire('permissions.onAdded', { permissions: added, origins: [] });
+  }
+
+  async revoke(permissions) {
+    const removed = permissions.filter((p) => this.grantedPermissions.has(p));
+    for (const p of removed) this.grantedPermissions.delete(p);
+    if (!this.chrome || removed.length === 0) return;
+    await this.fire('permissions.onRemoved', { permissions: removed, origins: [] });
   }
 
   async boot() {
@@ -442,8 +485,10 @@ export class FakeBrowser {
     return this.contentSender(url, tab.documentId);
   }
 
-  async consent(settings = {}) {
+  // The welcome page asks Chrome for the Activity permissions in the click, then gives consent.
+  async consent(settings = {}, { grant = true } = {}) {
     if (!this.worker) await this.boot();
+    if (grant) await this.grant(TRACKING);
     return this.message({ action: 'giveConsent', settings }, this.pageSender('welcome.html'));
   }
 

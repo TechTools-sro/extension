@@ -1,4 +1,4 @@
-import { byId, describeSync, formatAgo, REVOKED_TEXT, send, setNote } from './lib/ui.js';
+import { byId, describeSync, formatAgo, requestActivityAccess, REVOKED_TEXT, send, setNote } from './lib/ui.js';
 
 let range = 'today';
 let siteDomain = null;
@@ -24,11 +24,13 @@ function renderSite(paused) {
 function renderStatus(status) {
   const state = byId('state');
   byId('version').textContent = `Version ${status.version}`;
-  if (!status.consented) {
-    state.textContent = 'Off';
-    state.className = 'state is-off';
-    byId('setup').hidden = false;
+  byId('needsAccess').hidden = !status.needsPermission;
+  if (!status.consented || status.needsPermission) {
+    state.textContent = status.needsPermission ? 'No access' : 'Off';
+    state.className = status.needsPermission ? 'state is-paused' : 'state is-off';
+    byId('setup').hidden = status.needsPermission;
     byId('main').hidden = true;
+    byId('revoked').hidden = true;
     return;
   }
   byId('setup').hidden = true;
@@ -103,7 +105,27 @@ async function syncNow() {
   await loadStats();
 }
 
+async function turnOff(note) {
+  const reply = await send('disableActivity');
+  const status = await loadStatus();
+  if (!reply?.ok) {
+    setNote(byId(note), { text: 'The extension did not answer. Try again.', tone: 'bad' });
+    return status;
+  }
+  const waiting = reply.pending > 0 ? ` ${reply.pending} recorded rows could not be sent and wait until you turn it on again.` : '';
+  setNote(byId('offNote'), { text: `Activity is off and Chrome took back its access.${waiting}`, tone: waiting ? 'bad' : 'ok' });
+  return status;
+}
+
 function bind() {
+  byId('turnOff').addEventListener('click', () => turnOff('syncNote'));
+  byId('turnOffMissing').addEventListener('click', () => turnOff('accessNote'));
+  byId('allowAccess').addEventListener('click', async () => {
+    const granted = await requestActivityAccess();
+    if (!granted) setNote(byId('accessNote'), { text: 'Chrome did not grant access, so nothing is recorded.', tone: 'bad' });
+    const status = await loadStatus();
+    if (status?.consented && !status.needsPermission && !status.revoked) loadStats();
+  });
   byId('openWelcome').addEventListener('click', () => {
     chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') });
     window.close();
@@ -144,5 +166,5 @@ function bind() {
 
 bind();
 loadStatus().then((status) => {
-  if (status?.consented && !status.revoked) loadStats();
+  if (status?.consented && !status.needsPermission && !status.revoked) loadStats();
 });

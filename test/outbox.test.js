@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FakeBrowser, okResponse, startedBrowser } from './support/fake-browser.js';
+import { FakeBrowser, okResponse, startedBrowser, TRACKING } from './support/fake-browser.js';
 import { migrateLegacyQueue } from '../lib/outbox.js';
 import { normalizeSettings } from '../lib/settings.js';
 
@@ -17,7 +17,7 @@ function queued(n, extra = {}) {
 
 // No window and no tab, so the seed adds no peak counters and the queue holds exactly these rows.
 async function browserWithRows(n, extra, { windows = [] } = {}) {
-  const b = new FakeBrowser();
+  const b = new FakeBrowser({ granted: TRACKING });
   b.windows = windows;
   b.local.data.userId = 'user_existing_id_12345';
   b.local.data.outbox = queued(n, extra);
@@ -234,7 +234,7 @@ test('batches also respect the byte limit', async () => {
 });
 
 test('the queue is capped by count and by age, oldest first', async () => {
-  const b = new FakeBrowser();
+  const b = new FakeBrowser({ granted: TRACKING });
   b.local.data.userId = 'user_existing_id_12345';
   const rows = queued(2005);
   rows[2004].queuedAt = b.time - 40 * 24 * 3600 * 1000;

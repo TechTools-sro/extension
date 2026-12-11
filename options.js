@@ -1,4 +1,4 @@
-import { byId, describeSync, formatAgo, renderExclusions, renderSample, REVOKED_TEXT, send, setNote } from './lib/ui.js';
+import { byId, describeSync, formatAgo, renderExclusions, renderSample, requestActivityAccess, REVOKED_TEXT, send, setNote } from './lib/ui.js';
 
 let settings = null;
 
@@ -107,13 +107,24 @@ async function rotateId() {
 
 function renderStatus(status) {
   byId('version').textContent = `Version ${status.version}`;
+  byId('turnOff').hidden = !status.consented;
   if (!status.consented) {
-    byId('stateLine').textContent = 'Tracking has not started.';
+    byId('stateLine').textContent = 'Activity is off. Nothing is recorded.';
     byId('trackingLine').textContent = 'Off';
     byId('syncLine').textContent = '';
-    byId('pause').textContent = 'Review and start';
+    byId('pause').hidden = false;
+    byId('pause').textContent = 'Turn on Activity';
     byId('pause').dataset.action = 'welcome';
     byId('sync').hidden = true;
+    return;
+  }
+  if (status.needsPermission) {
+    setNote(byId('stateLine'), { text: 'Activity is on, but Chrome no longer lets it see your tabs, so nothing is recorded.', tone: 'bad' });
+    byId('trackingLine').textContent = 'No access';
+    byId('pause').hidden = false;
+    byId('pause').textContent = 'Allow access';
+    byId('pause').dataset.action = 'access';
+    byId('sync').hidden = false;
     return;
   }
   byId('sync').hidden = status.revoked;
@@ -125,7 +136,7 @@ function renderStatus(status) {
     return;
   }
   setNote(byId('stateLine'), { text: '', tone: '' });
-  byId('stateLine').textContent = status.paused ? 'Paused: nothing is being recorded.' : 'Tracking is on.';
+  byId('stateLine').textContent = status.paused ? 'Paused: nothing is being recorded.' : 'Activity is on.';
   byId('trackingLine').textContent = status.paused ? 'Paused' : 'Tracking';
   byId('pause').textContent = status.paused ? 'Resume' : 'Pause';
   byId('pause').dataset.action = status.paused ? 'resume' : 'pause';
@@ -147,6 +158,11 @@ async function pausePressed() {
   const action = byId('pause').dataset.action;
   if (action === 'welcome') {
     window.location.href = chrome.runtime.getURL('welcome.html');
+    return;
+  }
+  if (action === 'access') {
+    await requestActivityAccess();
+    await loadStatus();
     return;
   }
   await send('setPaused', { paused: action === 'pause' });
@@ -174,6 +190,11 @@ async function init() {
   byId('rotateId').addEventListener('click', rotateId);
   byId('pause').addEventListener('click', pausePressed);
   byId('sync').addEventListener('click', syncPressed);
+  byId('turnOff').addEventListener('click', async () => {
+    const reply = await send('disableActivity');
+    await loadStatus();
+    if (reply?.pending > 0) setNote(byId('syncLine'), { text: `${reply.pending} recorded rows could not be sent and wait until you turn Activity on again.`, tone: 'bad' });
+  });
   const reply = await send('getSettings');
   if (reply?.ok) {
     settings = reply.settings;

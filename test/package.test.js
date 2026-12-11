@@ -22,8 +22,8 @@ test('manifest matches the contract', () => {
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.version, '2.1.5');
   assert.equal(manifest.incognito, 'not_allowed');
-  assert.deepEqual([...manifest.permissions].sort(), ['alarms', 'idle', 'storage', 'tabs', 'webNavigation']);
-  assert.deepEqual(manifest.optional_permissions, ['downloads']);
+  assert.deepEqual([...manifest.permissions].sort(), ['alarms', 'storage'], 'install asks for nothing that reads browsing');
+  assert.deepEqual(manifest.optional_permissions, ['tabs', 'idle', 'webNavigation', 'downloads']);
   assert.deepEqual(manifest.host_permissions, ['https://techtools.cz/*']);
   assert.ok(!JSON.stringify(manifest).includes('brain'), 'no admin console host');
   assert.equal(manifest.content_scripts.length, 1);

@@ -5,8 +5,8 @@
   "description": "Your own browsing time and habits on your TechTools dashboard. Query strings, Incognito and page content never leave the browser.",
   "minimum_chrome_version": "110",
   "incognito": "not_allowed",
-  "permissions": ["tabs", "storage", "alarms", "idle", "webNavigation"],
-  "optional_permissions": ["downloads"],
+  "permissions": ["storage", "alarms"],
+  "optional_permissions": ["tabs", "idle", "webNavigation", "downloads"],
   "host_permissions": ["https://techtools.cz/*"],
   "action": {
     "default_popup": "popup.html",

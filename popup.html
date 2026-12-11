@@ -47,9 +47,18 @@
 
   <div class="view" id="activityView" role="tabpanel" aria-labelledby="tabActivity">
     <section class="setup" id="setup" hidden>
-      <h2>Tracking has not started</h2>
-      <p class="note">Browsing activity is recorded only after you choose what to share.</p>
-      <button class="btn btn-primary" id="openWelcome" type="button">Review and start</button>
+      <h2>Activity is off</h2>
+      <p class="note">Activity shows where your browsing time goes, on your own TechTools dashboard. It is optional. Nothing is recorded until you turn it on, and Chrome asks you first.</p>
+      <button class="btn btn-primary" id="openWelcome" type="button">Turn on Activity</button>
+      <p class="note" id="offNote" role="status"></p>
+    </section>
+
+    <section class="setup" id="needsAccess" hidden>
+      <h2>Activity needs access again</h2>
+      <p class="note">Activity is on, but Chrome no longer lets it see your tabs, so nothing is being recorded. Allow access to go on, or turn Activity off.</p>
+      <button class="btn btn-primary" id="allowAccess" type="button">Allow access</button>
+      <button class="btn" id="turnOffMissing" type="button">Turn off Activity</button>
+      <p class="note" id="accessNote" role="status"></p>
     </section>
 
     <section class="setup" id="revoked" hidden>
@@ -95,6 +104,7 @@
       <p class="note sync-note" id="syncNote" role="status"></p>
 
       <a class="btn btn-primary wide" href="https://techtools.cz/tools/magic-extension/app/" target="_blank" rel="noopener">Open dashboard</a>
+      <button class="link turn-off" id="turnOff" type="button">Turn off Activity</button>
     </main>
   </div>
 

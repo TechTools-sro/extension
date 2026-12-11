@@ -25,7 +25,7 @@
     </section>
 
     <section class="card">
-      <h2>Tracking and sync</h2>
+      <h2>Activity and sync</h2>
       <div class="sync-lines">
         <p id="trackingLine"></p>
         <p class="note" id="syncLine" role="status"></p>
@@ -33,8 +33,9 @@
       <div class="button-row">
         <button class="btn" id="pause" type="button"></button>
         <button class="btn" id="sync" type="button">Sync now</button>
+        <button class="btn btn-danger" id="turnOff" type="button" hidden>Turn off Activity</button>
       </div>
-      <p class="note rotate-help">While paused nothing is recorded and nothing is sent by itself. Sync now still sends rows recorded before the pause.</p>
+      <p class="note rotate-help">While paused nothing is recorded and nothing is sent by itself. Sync now still sends rows recorded before the pause. Turn off sends what is waiting, stops Activity and gives its browser access back to Chrome. Your id stays for a later turn on.</p>
     </section>
 
     <section class="card">

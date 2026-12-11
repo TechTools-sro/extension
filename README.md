@@ -12,8 +12,8 @@ The extension is not in the Chrome Web Store. It installs as an unpacked extensi
    unzip it to a folder you keep. The browser loads the extension from that folder.
 2. Open `chrome://extensions` (`edge://extensions`, `brave://extensions`) and turn on **Developer mode**.
 3. Press **Load unpacked** and pick the unzipped `magic-extension-chrome` folder.
-4. A welcome page opens. It shows what is sent, lets you choose the settings, and nothing is recorded until you press
-   **Start tracking**.
+4. Nothing opens and nothing is recorded. Activity (browsing time on your dashboard) is off until you turn it on in the
+   popup. Chrome then asks for access to your tabs, and gives it back when you turn Activity off.
 
 To update, extract the new ZIP into the folder that holds `magic-extension-chrome`, so that its files are replaced, and press
 **Reload** on the extension's card. If you renamed the folder, replace its contents with the contents of the ZIP's
