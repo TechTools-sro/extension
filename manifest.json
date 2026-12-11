@@ -1,14 +1,16 @@
 {
   "manifest_version": 3,
-  "name": "Magic Extension - Browser Analytics",
-  "version": "2.1.5",
-  "description": "Your own browsing time and habits on your TechTools dashboard. Query strings, Incognito and page content never leave the browser.",
+  "name": "TechTools",
+  "short_name": "TechTools",
+  "version": "3.0.0",
+  "description": "TechTools in your toolbar: search every tool, see your latest mail, your TechTools Cloud files and, if you turn it on, your browsing time.",
   "minimum_chrome_version": "110",
   "incognito": "not_allowed",
   "permissions": ["storage", "alarms"],
   "optional_permissions": ["tabs", "idle", "webNavigation", "downloads"],
   "host_permissions": ["https://techtools.cz/*"],
   "action": {
+    "default_title": "TechTools",
     "default_popup": "popup.html",
     "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
   },
@@ -26,6 +28,9 @@
     }
   ],
   "options_page": "options.html",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"
+  },
   "background": {
     "service_worker": "background.js",
     "type": "module"

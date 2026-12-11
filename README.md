@@ -1,29 +1,39 @@
-# Magic Extension for Chrome
+# TechTools for Chrome
 
-Shows you where your browsing time goes, on your own [TechTools](https://techtools.cz/tools/magic-extension/) dashboard.
-Works in Chrome, Edge, Brave and other Chromium browsers (version 110 or newer). The source is public so that you can
-check every claim below.
+The [TechTools](https://techtools.cz/) toolbar button: search and open every tool, see your latest TechTools Mail, browse and
+share your TechTools Cloud files and, only if you turn it on, see where your browsing time goes on your own dashboard.
+Works in Chrome, Edge, Brave and other Chromium browsers (version 110 or newer). The source is public so that you can check
+every claim below.
 
 ## Install
 
 The extension is not in the Chrome Web Store. It installs as an unpacked extension.
 
-1. Download `magic-extension-chrome-v2.1.5.zip` from the [dashboard page](https://techtools.cz/tools/magic-extension/) and
-   unzip it to a folder you keep. The browser loads the extension from that folder.
+1. Download the ZIP from the [extension page](https://techtools.cz/tools/magic-extension/) and unzip it to a folder you keep.
+   The browser loads the extension from that folder.
 2. Open `chrome://extensions` (`edge://extensions`, `brave://extensions`) and turn on **Developer mode**.
 3. Press **Load unpacked** and pick the unzipped `magic-extension-chrome` folder.
-4. Nothing opens and nothing is recorded. Activity (browsing time on your dashboard) is off until you turn it on in the
-   popup. Chrome then asks for access to your tabs, and gives it back when you turn Activity off.
+4. Nothing opens and nothing is recorded. At install Chrome asks only to "Read and change your data on techtools.cz". Activity
+   (browsing time on your dashboard) is off until you turn it on in the popup. Chrome then asks to read your browsing history,
+   and the extension gives that access back when you turn Activity off.
 
 To update, extract the new ZIP into the folder that holds `magic-extension-chrome`, so that its files are replaced, and press
 **Reload** on the extension's card. If you renamed the folder, replace its contents with the contents of the ZIP's
 `magic-extension-chrome` folder. Extracting into the extension's own folder only adds a folder inside it, and Reload then loads the
-old version. A new folder is a second install, with a new id. An update from 1.x keeps your id and keeps tracking without asking again, and leaves the private-network setting off so
-that your stats do not silently change.
+old version. A new folder is a second install, with a new id. An update from Magic Extension 2.x keeps your id, your settings and
+the access Chrome already granted, so Activity goes on where it was. An update from 1.x keeps your id and keeps tracking without
+asking again, and leaves the private-network setting off so that your stats do not silently change.
 
-## TechTools Cloud and your TechTools account
+## Permissions
 
-The popup shows the account signed in on techtools.cz in this browser profile. If your account needs Premium, **Get Premium** opens TechTools Mail to activate your free lifetime 5 GB with your name and phone number. With Premium, open the **Cloud** tab to browse and download your files, including additional pages. Each file shows its type, size and upload date, and an incomplete upload shows its progress. **Share** creates a one-year Paste Share link to a copy of a completed file from 1 byte to 250 MiB. Copy the link in the popup. Uploads and file management are in **Open in Mail**.
+| Permission | When | Why |
+|---|---|---|
+| `https://techtools.cz/*` | Install | Read your account, mail list, files and the tool catalog from techtools.cz with your sign-in |
+| `storage`, `alarms` | Install, no prompt | Settings, the Activity queue, the cached catalog, the unread badge refresh |
+| `tabs`, `idle`, `webNavigation` | When you turn Activity on | Activity time per page. Given back when you turn it off |
+| `downloads` | When you turn on download counts | Count and bytes per day. Given back when you turn Activity off |
+
+## Tools
 
 The Tools tab is a quick launcher. The search box has focus when the popup opens: type, move with the arrow keys and press
 Enter to open the tool in a new tab (Ctrl or Cmd keeps the popup open). The list is the public catalog from
@@ -31,11 +41,17 @@ Enter to open the tool in a new tab (Ctrl or Cmd keeps the popup open). The list
 used when the site cannot be reached. Every entry is checked before it is shown: only `https://techtools.cz/tools/...` pages
 are kept, so tools on other TechTools subdomains are not listed. No code comes from the catalog.
 
+## Mail
+
 The Mail tab shows the ten newest messages of your TechTools Mail inbox: sender, subject, date and an unread mark, never a
 message body. A row opens that message in TechTools Mail. If you are signed in to TechTools but not to Mail, the tab runs the
 same single sign-on as the Mail page. Senders and subjects stay in the popup's memory and are gone when it closes. Once the tab
 has seen your inbox, the toolbar badge shows the unread count, refreshed every 5 minutes from `/mail-api/unseen`. Only that
 number and a flag are stored. The first answer that says you are signed out clears the badge and stops the refresh.
+
+## TechTools Cloud
+
+The popup shows the account signed in on techtools.cz in this browser profile. If your account needs Premium, **Get Premium** opens TechTools Mail to activate your free lifetime 5 GB with your name and phone number. With Premium, open the **Cloud** tab to browse and download your files, including additional pages. Each file shows its type, size and upload date, and an incomplete upload shows its progress. **Share** creates a one-year Paste Share link to a copy of a completed file from 1 byte to 250 MiB. Copy the link in the popup. Uploads and file management are in **Open in Mail**.
 
 TechTools Cloud works when Activity is off. The popup reads your account and file list straight from techtools.cz with your
 browser's TechTools sign-in, rechecks the account when it gets focus, and keeps names and files in memory only. Only the chosen
@@ -43,7 +59,9 @@ tab is saved. A download opens the file address in a background tab, which Chrom
 the one write: the server accepts it only from a techtools.cz page, so the extension opens a script-free helper page on
 techtools.cz in the background for that one request and closes it again.
 
-## What is collected
+## Activity
+
+### What is collected
 
 | Data | Detail |
 |---|---|
@@ -60,16 +78,16 @@ techtools.cz in the background for that one request and closes it again.
 | Client | Extension version, browser name and major version, operating system, architecture, time zone |
 | Id | `user_` plus 32 random hex characters, made on your computer |
 
-## What is never collected
+### What is never collected
 
 Query strings, fragments, user names and passwords in addresses. Anything from Incognito. `file:` and other non-web pages.
 Private network addresses (localhost, 10.x, 172.16-31.x, 192.168.x, 100.64-127.x, link-local, IPv6 local, `.local`,
 `.internal`, `.lan`, `.home`, `.corp`, names without a dot), while the **Skip private network pages** setting is on, which it is
 on a fresh install. Sites you exclude. Page content,
 keystrokes, form values, cookies. Browser history from before the install. Download file names and addresses, which the worker
-throws away when the event arrives. The extension runs no script on any site except techtools.cz.
+throws away when the event arrives. The extension runs no script on any site. On techtools.cz it runs only on the dashboard page and on the Share helper page.
 
-## What you should know
+### What you should know
 
 - A path can still say something, for example `/orders/1042`. If that bothers you, use domain-only mode or exclude the site.
 - A title can name a product, a person, a video or a search term. Turn titles off if that matters.
@@ -110,6 +128,11 @@ at most 200 rows and removes only what the server answered. A 1-minute alarm cap
 | `lib/settings.js` | Settings, consent, id |
 | `lib/messages.js` | Sender checks: popup and settings actions only from extension pages, the id only to the dashboard content script |
 | `content.js` | Dashboard pairing bridge on `/tools/magic-extension/app`. Nothing else |
+| `cloud-bridge.js` | Share on the script-free helper page `/tools/magic-extension/session.html`, for the worker only |
+| `lib/links.js` | Every address the popup opens, built from constants and checked ids |
+| `lib/catalog.js` | Tool catalog parsing, search and the cache |
+| `lib/mail.js`, `lib/mail-watch.js`, `lib/badge.js` | Mail list shaping, the unread badge refresh, the badge text |
+| `popup*.js` | The popup: one module per tab |
 
 There is no build step and the extension has no dependencies. `package.json` exists only for the tests.
 
