@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TechTools Pass</title>
+  <link rel="stylesheet" href="shared.css">
+  <link rel="stylesheet" href="pass-confirm.css">
+</head>
+<body>
+  <main class="confirm">
+    <p class="confirm-brand">TechTools Pass</p>
+    <h1 id="confirmTitle"></h1>
+    <p id="confirmSite" class="confirm-site"></p>
+    <p id="confirmText" class="note"></p>
+    <div id="confirmChoices" class="confirm-choices"></div>
+    <form id="confirmMasterForm" class="confirm-master" hidden>
+      <label><span id="confirmMasterLabel"></span><input id="confirmMaster" type="password" autocomplete="current-password"></label>
+    </form>
+    <p id="confirmError" class="note note-bad" role="alert"></p>
+    <button id="confirmOther" class="btn confirm-other" type="button"></button>
+  </main>
+  <script type="module" src="pass-confirm.js"></script>
+</body>
+</html>

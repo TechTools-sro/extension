@@ -11,8 +11,9 @@ const t = strings({
   unlockText: 'Pass is locked. Enter your master password.', master: 'Master password', repeat: 'Master password again',
   create: 'Create Pass', unlock: 'Unlock', forgot: 'Forgot the master password?', working: 'Working…',
   short: 'Use at least 10 characters.', mismatch: 'The two passwords differ.', wrong: 'Wrong master password.', failed: 'That did not work. Try again.',
-  resetAsk: 'Without the master password nothing in Pass can be opened. Type DELETE to erase Pass and start again.', resetWord: 'DELETE',
-  sitesText: 'Allow Pass on websites to fill passwords and to save and use passkeys.', sitesOn: 'Allow on websites',
+  resetAsk: 'Without the master password nothing in Pass can be opened. To erase Pass and start again, enter your TechTools account password (not the master password).',
+  resetLabel: 'TechTools account password', resetWrong: 'Wrong account password.', resetLimit: 'Too many wrong passwords. Try again in 15 minutes.',
+  sitesText: 'Allow Pass on websites to fill passwords, save and use passkeys, and wipe a copied password from the clipboard after 30 seconds.', sitesOn: 'Allow on websites',
   search: 'Search', empty: 'Nothing saved yet. Add a password, or create a passkey on a website.', none: 'Nothing matches.',
   here: 'this site', passkey: 'Passkey', broken: n => `${n} item(s) could not be opened.`,
   copyUser: 'Copy username', copyPassword: 'Copy password', fill: 'Fill in on this page', edit: 'Edit', remove: 'Delete',
@@ -28,8 +29,9 @@ const t = strings({
   unlockText: 'Pass je zamčený. Zadejte hlavní heslo.', master: 'Hlavní heslo', repeat: 'Hlavní heslo znovu',
   create: 'Vytvořit Pass', unlock: 'Odemknout', forgot: 'Zapomněli jste hlavní heslo?', working: 'Pracuji…',
   short: 'Použijte aspoň 10 znaků.', mismatch: 'Hesla se neshodují.', wrong: 'Špatné hlavní heslo.', failed: 'Nepovedlo se. Zkuste to znovu.',
-  resetAsk: 'Bez hlavního hesla nejde v Passu nic otevřít. Napište SMAZAT a Pass se vymaže a začne znovu.', resetWord: 'SMAZAT',
-  sitesText: 'Povolte Pass na webech, aby vyplňoval hesla a ukládal a používal passkeys.', sitesOn: 'Povolit na webech',
+  resetAsk: 'Bez hlavního hesla nejde v Passu nic otevřít. Pro vymazání Passu a nový začátek zadejte heslo k účtu TechTools (ne hlavní heslo).',
+  resetLabel: 'Heslo k účtu TechTools', resetWrong: 'Špatné heslo k účtu.', resetLimit: 'Příliš mnoho špatných hesel. Zkuste to za 15 minut.',
+  sitesText: 'Povolte Pass na webech, aby vyplňoval hesla, ukládal a používal passkeys a po 30 sekundách mazal zkopírované heslo ze schránky.', sitesOn: 'Povolit na webech',
   search: 'Hledat', empty: 'Zatím tu nic není. Přidejte heslo, nebo vytvořte passkey na webu.', none: 'Nic neodpovídá.',
   here: 'tento web', passkey: 'Passkey', broken: n => `Položek, které nejdou otevřít: ${n}.`,
   copyUser: 'Kopírovat jméno', copyPassword: 'Kopírovat heslo', fill: 'Vyplnit na této stránce', edit: 'Upravit', remove: 'Smazat',
@@ -107,8 +109,7 @@ function gate(kind) {
   el('passGateGo').textContent = kind === 'create' ? t.create : t.unlock;
   el('passForgot').hidden = kind !== 'unlock';
   el('passGateError').textContent = '';
-  el('passMaster').type = 'password';
-  el('passMaster').placeholder = '';
+  el('passMasterLabel').textContent = t.master;
   el('passMaster').value = el('passRepeat').value = '';
   el('passMaster').focus();
 }
@@ -118,11 +119,12 @@ el('passGate').addEventListener('submit', async (event) => {
   const master = el('passMaster').value;
   const error = el('passGateError');
   if (mode === 'reset') {
-    if (master.trim().toUpperCase() !== t.resetWord) { error.textContent = t.resetAsk; return; }
-    const reply = await ask({ type: 'pass-reset', confirm: 'DELETE', account: account?.id });
-    el('passMaster').type = 'password';
-    el('passMaster').placeholder = '';
-    if (!reply?.ok) { error.textContent = t.failed; return; }
+    if (!master) { error.textContent = t.resetAsk; return; }
+    error.textContent = t.working;
+    const reply = await ask({ type: 'pass-reset', confirm: 'DELETE', password: master, account: account?.id });
+    el('passMaster').value = '';
+    if (!reply?.ok) { error.textContent = reply?.code === 'WRONG_PASSWORD' ? t.resetWrong : reply?.code === 'RATE_LIMITED' ? t.resetLimit : t.failed; return; }
+    el('passMasterLabel').textContent = t.master;
     refresh();
     return;
   }
@@ -142,8 +144,9 @@ el('passForgot').addEventListener('click', () => {
   el('passGateError').textContent = t.resetAsk;
   el('passForgot').hidden = true;
   el('passMaster').value = '';
-  el('passMaster').type = 'text';
-  el('passMaster').placeholder = t.resetWord;
+  el('passMaster').autocomplete = 'current-password';
+  el('passMasterLabel').textContent = t.resetLabel;
+  el('passRepeatRow').hidden = true;
   el('passGateGo').textContent = t.remove;
   el('passMaster').focus();
 });
@@ -172,8 +175,10 @@ function iconButton(name, label, run) {
   return button;
 }
 
-async function copy(text) {
-  try { await navigator.clipboard.writeText(text); toast(t.copied); } catch { notice(t.failed); }
+// A copied password is wiped from the clipboard 30 seconds later, when Chrome lets Pass do that.
+async function copy(text, secret = false) {
+  try { await navigator.clipboard.writeText(text); toast(t.copied); } catch { notice(t.failed); return; }
+  if (secret) ask({ type: 'pass-copied' });
 }
 
 function row(item) {
@@ -202,7 +207,7 @@ function row(item) {
   if (item.kind === 'login') {
     if (here) actions.append(iconButton('fill', t.fill, () => fill(item)));
     if (item.username) actions.append(iconButton('user', t.copyUser, () => copy(item.username)));
-    if (item.password) actions.append(iconButton('copy', t.copyPassword, () => copy(item.password)));
+    if (item.password) actions.append(iconButton('copy', t.copyPassword, () => copy(item.password, true)));
     actions.append(iconButton('edit', t.edit, () => edit(item)));
   } else {
     const remove = iconButton('close', t.remove, async () => {
@@ -288,7 +293,7 @@ el('passLock').addEventListener('click', async () => {
 el('passRetry').addEventListener('click', refresh);
 // The popup may close while Chrome asks. The worker starts Pass on websites as soon as access is granted.
 el('passSitesOn').addEventListener('click', async () => {
-  const granted = await chrome.permissions.request({ origins: chrome.runtime.getManifest().optional_host_permissions }).catch(() => false);
+  const granted = await chrome.permissions.request({ origins: chrome.runtime.getManifest().optional_host_permissions, permissions: ['clipboardWrite'] }).catch(() => false);
   if (granted) { el('passSites').hidden = true; tab = await activeTab(); render(); }
 });
 

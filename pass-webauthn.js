@@ -1,5 +1,5 @@
 // TechTools Pass, page side (runs in the page's own world, only after the user allowed Pass on websites).
-// It offers passkey requests to TechTools Pass first. Whenever Pass is locked, has nothing for the site or the user picks
+// It offers passkey requests to TechTools Pass first; the user confirms each one in a TechTools window. Whenever Pass is locked, has nothing for the site or the user picks
 // another device, the browser's own passkey dialog runs exactly as without the extension.
 (() => {
   if (!globalThis.CredentialsContainer || !globalThis.PublicKeyCredential || window.top !== window) return;
@@ -28,7 +28,8 @@
     entry.resolve(data.reply);
   });
 
-  // Without an answer from the extension within a second, the browser handles the request.
+  // Without an answer from the extension within a second, the browser handles the request. The answer itself waits for
+  // the user's decision in the TechTools window, at most three minutes.
   function ask(request, signal) {
     return new Promise((resolve, reject) => {
       const id = crypto.randomUUID();
@@ -89,7 +90,7 @@
         type: 'create', rpId: key.rp?.id || location.hostname, rpName: key.rp?.name || '',
         user: { id: b64url(key.user.id), name: String(key.user.name ?? ''), displayName: String(key.user.displayName ?? '') },
         challenge: b64url(key.challenge), algorithms: (key.pubKeyCredParams ?? []).map(p => p.alg),
-        exclude: (key.excludeCredentials ?? []).map(c => b64url(c.id)),
+        exclude: (key.excludeCredentials ?? []).map(c => b64url(c.id)), uv: key.authenticatorSelection?.userVerification ?? 'preferred',
       };
       return ask(request, options.signal).then(reply => settle(reply, run, key.extensions));
     } catch {
@@ -102,7 +103,7 @@
     const run = () => nativeGet.call(this, options);
     try {
       if (!key || options.signal?.aborted || options.mediation === 'conditional') return run();
-      const request = { type: 'get', rpId: key.rpId || location.hostname, challenge: b64url(key.challenge), allow: (key.allowCredentials ?? []).map(c => b64url(c.id)) };
+      const request = { type: 'get', rpId: key.rpId || location.hostname, challenge: b64url(key.challenge), allow: (key.allowCredentials ?? []).map(c => b64url(c.id)), uv: key.userVerification ?? 'preferred' };
       return ask(request, options.signal).then(reply => settle(reply, run, key.extensions));
     } catch {
       return run();

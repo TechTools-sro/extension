@@ -20,17 +20,17 @@ const shipped = textFiles.filter((file) => !file.includes(`${path.sep}test${path
 
 test('manifest matches the contract', () => {
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.version, '3.5.0');
+  assert.equal(manifest.version, '3.6.0');
   assert.equal(manifest.side_panel, undefined, 'uploads stay in the popup');
   assert.equal(manifest.name, 'TechTools');
   assert.equal(manifest.content_security_policy.extension_pages, "script-src 'self'; object-src 'none'; base-uri 'none'");
   assert.equal(manifest.externally_connectable, undefined);
   assert.equal(manifest.web_accessible_resources, undefined);
   assert.equal(manifest.incognito, 'not_allowed');
-  assert.deepEqual([...manifest.permissions].sort(), ['alarms', 'scripting', 'storage'], 'install asks for nothing that reads browsing');
+  assert.deepEqual([...manifest.permissions].sort(), ['alarms', 'offscreen', 'scripting', 'storage'], 'install asks for nothing that reads browsing');
   assert.deepEqual(manifest.optional_host_permissions, ['https://*/*'], 'websites only after the user allows Pass on them');
   assert.ok(manifest.description.length <= 132, 'Chrome refuses a longer description');
-  assert.deepEqual(manifest.optional_permissions, ['tabs', 'idle', 'webNavigation', 'downloads']);
+  assert.deepEqual(manifest.optional_permissions, ['tabs', 'idle', 'webNavigation', 'downloads', 'clipboardWrite']);
   assert.deepEqual(manifest.host_permissions, ['https://techtools.cz/*']);
   assert.ok(!JSON.stringify(manifest).includes('brain'), 'no admin console host');
   assert.deepEqual(manifest.content_scripts.map((entry) => [entry.matches, entry.js]), [

@@ -217,3 +217,14 @@ test('toggling domain-only adds no visit for a page never left', async () => {
   assert.equal(b.everRows('pageVisit').length, 1);
   assert.equal(b.session.data.liveState.segment.url, 'https://a.example/page');
 });
+
+test('Activity masks path parts that look like secrets and keeps readable ones', async () => {
+  const { maskPath } = await import('../lib/sanitize.js');
+  assert.equal(maskPath('/document/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit'), '/document/d/:token/edit');
+  assert.equal(maskPath('/reset/a8f9c2e1b7d6e5f4a3b2'), '/reset/:id');
+  assert.equal(maskPath('/j/84512345678'), '/j/:n');
+  assert.equal(maskPath('/users/5f2b6c1e-2a3b-4c5d-8e9f-0123456789ab'), '/users/:id');
+  assert.equal(maskPath('/blog/my-post-2024'), '/blog/my-post-2024');
+  assert.equal(maskPath('/Hello-World-From-Prague-2026'), '/Hello-World-From-Prague-2026');
+  assert.equal(maskPath('/orders/12345'), '/orders/12345');
+});
