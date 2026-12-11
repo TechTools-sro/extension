@@ -20,7 +20,7 @@ const shipped = textFiles.filter((file) => !file.includes(`${path.sep}test${path
 
 test('manifest matches the contract', () => {
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.version, '3.2.1');
+  assert.equal(manifest.version, '3.3.0');
   assert.equal(manifest.side_panel, undefined, 'uploads stay in the popup');
   assert.equal(manifest.name, 'TechTools');
   assert.equal(manifest.content_security_policy.extension_pages, "script-src 'self'; object-src 'none'; base-uri 'none'");

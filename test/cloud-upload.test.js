@@ -71,32 +71,42 @@ test('the popup only queues files and watches progress: it never writes to techt
   assert.match(read('popup.html'), /<input id="cloudInput" type="file" multiple hidden>/);
 });
 
-test('the worker uploads queued files one by one, reports progress and empties the queue', async () => {
+test('the worker uploads queued files one by one: a finished file leaves the list with its Cloud id, a failed one stays for retry', async () => {
   const { cloudUploads } = await import('../lib/cloud-uploads.js');
   const queued = new Map([[1, { file: new File(['abc'], 'a.txt'), key: 'k1'.repeat(10) }], [2, { file: new File(['defg'], 'b.txt'), key: 'k2'.repeat(10) }]]);
   const queue = { queuedKeys: async () => [...queued.keys()], readQueued: async id => queued.get(id) ?? null, removeQueued: async id => { queued.delete(id); } };
   const seen = [];
-  let released = 0;
+  let released = 0, failB = true;
   const helper = () => ({ call: async () => ({ status: 503 }), release: async () => { released++; } });
   const upload = async (file, { account, key, onProgress }) => {
     seen.push([file.name, account, key]);
     onProgress(file.size);
-    if (file.name === 'b.txt') { const e = new Error('x'); e.status = 413; e.code = 'QUOTA_EXCEEDED'; throw e; }
-    return { complete: true };
+    if (file.name === 'b.txt' && failB) { const e = new Error('x'); e.status = 413; e.code = 'QUOTA_EXCEEDED'; throw e; }
+    return { id: file.name === 'a.txt' ? 90 : 91, complete: true };
   };
   const ups = cloudUploads(helper, { queue, account: async () => ({ status: 200, account: { id: 7, name: 'x' } }), upload });
   const posted = [];
-  const port = { postMessage: m => posted.push(m), onDisconnect: { addListener() {} }, onMessage: { addListener() {} } };
+  let onMessage = null;
+  const port = { postMessage: m => posted.push(m), onDisconnect: { addListener() {} }, onMessage: { addListener: fn => { onMessage = fn; } } };
   ups.watch(port);
   await ups.run();
   assert.deepEqual(seen, [['a.txt', 7, 'k1'.repeat(10)], ['b.txt', 7, 'k2'.repeat(10)]]);
-  const last = posted.at(-1);
-  assert.deepEqual(last.items.map(i => [i.name, i.state, i.code]), [['a.txt', 'done', null], ['b.txt', 'failed', 'QUOTA_EXCEEDED']]);
+  let last = posted.at(-1);
+  assert.deepEqual(last.items.map(i => [i.name, i.state, i.code]), [['b.txt', 'failed', 'QUOTA_EXCEEDED']]);
+  assert.deepEqual(last.uploaded.map(u => [u.seq, u.file, u.name]), [[1, 90, 'a.txt']]);
   assert.equal(last.finished, 1);
+  assert.deepEqual(last.batch, { files: 1, bytes: 3, done: 1, sent: 3 }, 'the failed file left the batch totals');
   assert.ok(last.items.every(i => !('file' in i) && !('key' in i)), 'no file bytes or keys go to the popup');
+  assert.deepEqual([...queued.keys()], [2], 'the failed file waits in the queue for a retry');
+  failB = false;
+  onMessage({ view: 'retry', id: 2 });
+  await new Promise(resolve => setTimeout(resolve, 10));
+  last = posted.at(-1);
+  assert.deepEqual(last.items, []);
+  assert.deepEqual(last.uploaded.map(u => u.file), [90, 91]);
   assert.equal(queued.size, 0);
-  assert.equal(released, 1);
-  const out = cloudUploads(helper, { queue: { ...queue, queuedKeys: async () => [3], readQueued: async () => ({ file: new File(['z'], 'c.txt'), key: 'k3'.repeat(10) }) },
+  assert.equal(released, 2);
+  const out = cloudUploads(helper, { queue: { ...queue, queuedKeys: async () => [3], readQueued: async () => ({ file: new File(['z'], 'c.txt'), key: 'k3'.repeat(10) }), removeQueued: async () => {} },
     account: async () => ({ status: 401 }), upload });
   out.watch(port);
   await out.run();

@@ -68,13 +68,18 @@
         <button id="cloudPick" class="btn" type="button">Choose files</button>
         <input id="cloudInput" type="file" multiple hidden>
       </div>
-      <section id="cloudUploads" class="cloud-uploads" aria-labelledby="cloudUploadSummary" hidden>
-        <div class="cloud-uploads-head">
-          <span id="cloudUploadSummary" class="cloud-uploads-summary" role="status"></span>
-          <button id="cloudUploadClear" class="link" type="button" hidden>Clear finished</button>
+      <section id="cloudUploads" class="up-card" aria-labelledby="cloudUploadTitle" hidden>
+        <div class="up-top">
+          <span class="up-badge" id="cloudUploadIcon" aria-hidden="true"></span>
+          <div class="up-heading">
+            <strong id="cloudUploadTitle"></strong>
+            <span id="cloudUploadStats" class="up-stats"></span>
+          </div>
+          <span id="cloudUploadPercent" class="up-percent"></span>
         </div>
-        <progress id="cloudUploadTotal" class="cloud-uploads-total" max="1" value="0"></progress>
-        <ul id="cloudUploadList" class="cloud-list"></ul>
+        <div class="up-track" id="cloudUploadTrack"><span id="cloudUploadBar"></span></div>
+        <ul id="cloudUploadList" class="up-list"></ul>
+        <button id="cloudUploadClear" class="link up-clear" type="button" hidden>Dismiss failed</button>
       </section>
       <ul id="cloudFiles" class="cloud-list" aria-labelledby="cloudTitle"></ul>
       <button id="cloudMore" class="btn cloud-wide" type="button" hidden>More files</button>
@@ -84,6 +89,7 @@
     </div>
   </section>
 
+  <div id="cloudToast" class="up-toast" role="status" hidden></div>
   <div id="dropCover" class="drop-cover" hidden><p id="dropText">Drop to upload to TechTools Cloud</p></div>
 
   <dialog id="cloudShare" aria-labelledby="cloudShareTitle" aria-describedby="cloudShareName">

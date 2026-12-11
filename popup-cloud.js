@@ -15,8 +15,10 @@ const t = strings({
   error: 'Could not load TechTools Cloud.', more: 'More files', retry: 'Try again', mail: 'Open in Mail',
   share: 'Share', download: 'Download', partial: 'Incomplete upload', limit: 'Paste Share supports files from 1 B to 250 MiB.',
   partialShort: 'Incomplete', of: ' of ', uploaded: 'Uploaded ', changed: 'The signed-in account changed. The list was reloaded.',
-  dropHere: 'Drop files here to upload to TechTools Cloud', choose: 'Choose files', clear: 'Clear finished',
-  waiting: 'Waiting', uploading: 'Uploading', done: 'Uploaded', failed: 'Not uploaded', summary: (ok, all) => `Uploaded ${ok} of ${all}`,
+  dropHere: 'Drop files here to upload to TechTools Cloud', choose: 'Choose files', clear: 'Dismiss failed',
+  waiting: 'Waiting', failed: 'Not uploaded', retry: 'Try again', dismiss: 'Remove', newBadge: 'New',
+  uploadingTitle: (n, all) => `Uploading ${n} of ${all}`, failedTitle: n => (n === 1 ? '1 file was not uploaded' : `${n} files were not uploaded`),
+  left: 'left', toastOne: name => `Uploaded: ${name}`, toastMany: n => `${n} files uploaded`,
   queueError: 'The files could not be prepared for upload. Try again.',
   codes: {
     PREMIUM_REQUIRED: 'Needs TechTools Premium.', QUOTA_EXCEEDED: 'Not enough space left in TechTools Cloud.',
@@ -35,8 +37,10 @@ const t = strings({
   error: 'TechTools Cloud se nepodařilo načíst.', more: 'Další soubory', retry: 'Zkusit znovu', mail: 'Otevřít v Mailu',
   share: 'Sdílet', download: 'Stáhnout', partial: 'Nedokončené nahrávání', limit: 'Paste Share podporuje soubory od 1 B do 250 MiB.',
   partialShort: 'Nedokončeno', of: ' z ', uploaded: 'Nahráno ', changed: 'Přihlášený účet se změnil. Seznam byl znovu načten.',
-  dropHere: 'Přetáhněte soubory sem a nahrají se do TechTools Cloud', choose: 'Vybrat soubory', clear: 'Skrýt hotové',
-  waiting: 'Čeká', uploading: 'Nahrávám', done: 'Nahráno', failed: 'Nenahráno', summary: (ok, all) => `Nahráno ${ok} z ${all}`,
+  dropHere: 'Přetáhněte soubory sem a nahrají se do TechTools Cloud', choose: 'Vybrat soubory', clear: 'Zavřít chyby',
+  waiting: 'Čeká', failed: 'Nenahráno', retry: 'Zkusit znovu', dismiss: 'Odebrat', newBadge: 'Nový',
+  uploadingTitle: (n, all) => `Nahrávám ${n} z ${all}`, failedTitle: n => (n === 1 ? '1 soubor se nenahrál' : n < 5 ? `${n} soubory se nenahrály` : `${n} souborů se nenahrálo`),
+  left: 'zbývá', toastOne: name => `Nahráno: ${name}`, toastMany: n => (n < 5 ? `Nahrány ${n} soubory` : `Nahráno ${n} souborů`),
   queueError: 'Soubory se nepodařilo připravit k nahrání. Zkuste to znovu.',
   codes: {
     PREMIUM_REQUIRED: 'Potřebuje TechTools Premium.', QUOTA_EXCEEDED: 'V TechTools Cloud už není dost místa.',
@@ -183,6 +187,7 @@ function download(file, account) {
 function fileRow(file, available, account) {
   const item = document.createElement('li');
   item.className = 'cloud-row';
+  if (file.id) item.dataset.file = String(file.id);
   const kind = document.createElement('span');
   kind.className = 'cloud-icon kind-' + fileKind(file.name);
   kind.append(icon(fileKind(file.name)));
@@ -249,7 +254,7 @@ function fileRow(file, available, account) {
   return item;
 }
 
-async function list(account, cursor, version) {
+async function list(account, cursor, version, replace = false) {
   el('cloudMore').disabled = true;
   const data = await readFiles(account, cursor);
   if (version !== generation || account !== identity) return;
@@ -274,7 +279,9 @@ async function list(account, cursor, version) {
   el('cloudPremium').hidden = true;
   el('cloudMail').hidden = false;
   el('cloudDrop').hidden = !data.available;
-  for (const file of data.files) el('cloudFiles').append(fileRow(file, data.available, account));
+  const rows = data.files.map(file => fileRow(file, data.available, account));
+  if (replace) el('cloudFiles').replaceChildren(...rows); else el('cloudFiles').append(...rows);
+  markNew();
   for (const stem of el('cloudFiles').querySelectorAll('.cloud-stem:not(.is-cut)')) {
     stem.classList.toggle('is-cut', stem.scrollWidth > stem.clientWidth);
   }
@@ -310,46 +317,156 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 window.addEventListener('focus', () => refresh());
 
 // Uploads run in the worker, so they go on when the popup closes. The popup queues files and shows their progress.
+// A finished file leaves the upload card and lights up in the file list below.
 const percent = new Intl.NumberFormat(locale, { style: 'percent' });
-let uploadPort = null, finishedSeen = null;
+const RECENT_MS = 60000;
+let uploadPort = null, seenSeq = null, speed = 0, lastSample = null, toastTimer = 0, reloadTimer = 0;
+const fresh = new Set();
 
-function uploadRow(item) {
-  const row = fileRow({ id: 0, name: item.name, size: item.size, uploaded: item.sent, complete: item.state === 'done', created: '' }, false, null);
-  row.className = 'cloud-row is-' + ({ waiting: 'uploading', active: 'uploading', done: 'uploaded', failed: 'failed' }[item.state] ?? 'uploading');
-  const meta = row.querySelector('.cloud-meta');
-  const size = formatSize(item.size, locale);
-  const share = item.size ? Math.min(item.sent / item.size, 1) : (item.state === 'done' ? 1 : 0);
-  meta.title = '';
-  meta.textContent = item.state === 'done' ? t.done + ' · ' + size
-    : item.state === 'failed' ? t.failed + ' · ' + (t.codes[item.code] ?? t.codes.OTHER)
-    : item.state === 'active' ? t.uploading + ' ' + percent.format(share) + ' · ' + formatSize(item.sent, locale) + t.of + size
-    : t.waiting + ' · ' + size;
-  row.querySelector('.cloud-progress')?.remove();
-  if (item.state === 'waiting' || item.state === 'active') {
-    const bar = document.createElement('span');
-    bar.className = 'cloud-progress';
-    const fill = document.createElement('span');
-    fill.style.width = Math.round(share * 100) + '%';
-    bar.append(fill);
-    row.querySelector('.cloud-text').append(bar);
+function clock(seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '';
+  const s = Math.ceil(seconds);
+  return s < 60 ? s + ' s' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+function sample(batch) {
+  const now = performance.now();
+  if (lastSample && batch.sent >= lastSample.sent) {
+    const dt = (now - lastSample.at) / 1000;
+    if (dt >= 0.4) {
+      const rate = (batch.sent - lastSample.sent) / dt;
+      speed = speed ? speed * 0.6 + rate * 0.4 : rate;
+      lastSample = { at: now, sent: batch.sent };
+    }
+  } else {
+    lastSample = { at: now, sent: batch.sent };
+    speed = 0;
   }
-  return row;
+}
+
+function itemRow(item) {
+  const li = document.createElement('li');
+  li.className = 'up-item is-' + item.state;
+  const kind = document.createElement('span');
+  kind.className = 'cloud-icon kind-' + (item.state === 'failed' ? 'pdf' : fileKind(item.name));
+  kind.append(icon(item.state === 'failed' ? 'alert' : fileKind(item.name)));
+  const text = document.createElement('div');
+  text.className = 'up-item-text';
+  const name = document.createElement('span');
+  name.className = 'up-item-name';
+  name.textContent = name.title = item.name;
+  const meta = document.createElement('span');
+  meta.className = 'up-item-meta';
+  const size = formatSize(item.size, locale);
+  const share = item.size ? Math.min(item.sent / item.size, 1) : 0;
+  meta.textContent = item.state === 'failed' ? t.failed + ' · ' + (t.codes[item.code] ?? t.codes.OTHER)
+    : item.state === 'active' ? formatSize(item.sent, locale) + t.of + size : t.waiting + ' · ' + size;
+  text.append(name, meta);
+  if (item.state === 'active') {
+    const bar = document.createElement('span');
+    bar.className = 'up-item-bar';
+    const fill = document.createElement('span');
+    fill.style.width = (share * 100).toFixed(1) + '%';
+    bar.append(fill);
+    text.append(bar);
+  }
+  li.append(kind, text);
+  const action = (label, glyph, view) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'icon-btn';
+    button.title = label;
+    button.setAttribute('aria-label', label + ' ' + item.name);
+    button.append(icon(glyph));
+    button.addEventListener('click', () => uploads().postMessage({ view, id: item.id }));
+    li.append(button);
+  };
+  if (item.state === 'active') {
+    const pct = document.createElement('span');
+    pct.className = 'up-item-percent';
+    pct.textContent = percent.format(share);
+    li.append(pct);
+  } else if (item.state === 'failed') {
+    action(t.retry, 'retry', 'retry');
+    action(t.dismiss, 'close', 'dismiss');
+  } else {
+    action(t.dismiss, 'close', 'dismiss');
+  }
+  return li;
+}
+
+function toast(text) {
+  const box = el('cloudToast');
+  box.replaceChildren(icon('check'), document.createTextNode(text));
+  box.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { box.hidden = true; }, 4000);
+}
+
+// Rows of freshly uploaded files get a mark and a short flash. The first one is scrolled into view.
+function markNew() {
+  let first = null;
+  for (const row of el('cloudFiles').querySelectorAll('.cloud-row[data-file]')) {
+    if (!fresh.has(Number(row.dataset.file)) || row.classList.contains('is-new')) continue;
+    row.classList.add('is-new');
+    const badge = document.createElement('span');
+    badge.className = 'cloud-new';
+    badge.textContent = t.newBadge;
+    row.querySelector('.cloud-name').append(badge);
+    first ??= row;
+  }
+  first?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function reloadList() {
+  clearTimeout(reloadTimer);
+  reloadTimer = setTimeout(() => {
+    if (!identity || !visible || checking) return;
+    next = null;
+    list(identity, null, generation, true);
+  }, 300);
 }
 
 function showUploads(state) {
   const items = Array.isArray(state.items) ? state.items : [];
-  el('cloudUploads').hidden = items.length === 0;
-  el('cloudUploadList').replaceChildren(...items.map(uploadRow));
-  const ok = items.filter(item => item.state === 'done').length;
-  const bytes = items.reduce((sum, item) => sum + item.size, 0);
-  const sent = items.reduce((sum, item) => sum + (item.state === 'failed' ? 0 : item.sent), 0);
-  const share = bytes ? sent / bytes : (items.length ? ok / items.length : 0);
-  el('cloudUploadTotal').value = share;
-  el('cloudUploadSummary').textContent = items.length ? t.summary(ok, items.length) + ' · ' + percent.format(share) : '';
-  el('cloudUploadClear').hidden = !items.some(item => item.state === 'done' || item.state === 'failed');
-  // A finished upload is a new file in the list below.
-  if (finishedSeen !== null && state.finished > finishedSeen && identity && visible) { reset(); el('cloudNotice').textContent = ''; refresh(); }
-  finishedSeen = state.finished;
+  const batch = state.batch ?? { files: 0, bytes: 0, done: 0, sent: 0 };
+  const active = items.filter(item => item.state === 'waiting' || item.state === 'active');
+  const failed = items.filter(item => item.state === 'failed');
+  const card = el('cloudUploads');
+  card.hidden = items.length === 0;
+  card.classList.toggle('is-running', active.length > 0);
+  card.classList.toggle('is-failed', !active.length && failed.length > 0);
+  el('cloudUploadIcon').replaceChildren(icon(active.length ? 'upload' : 'alert'));
+  if (active.length) {
+    sample(batch);
+    const share = batch.bytes ? Math.min(batch.sent / batch.bytes, 1) : 0;
+    el('cloudUploadTitle').textContent = t.uploadingTitle(Math.min(batch.done + 1, batch.files), batch.files);
+    const rest = speed > 0 ? clock((batch.bytes - batch.sent) / speed) : '';
+    el('cloudUploadStats').textContent = [formatSize(batch.sent, locale) + t.of + formatSize(batch.bytes, locale),
+      speed > 0 ? formatSize(speed, locale) + '/s' : '', rest ? t.left + ' ' + rest : ''].filter(Boolean).join(' · ');
+    el('cloudUploadPercent').textContent = percent.format(share);
+    el('cloudUploadBar').style.width = (share * 100).toFixed(1) + '%';
+  } else {
+    lastSample = null;
+    speed = 0;
+    el('cloudUploadTitle').textContent = t.failedTitle(failed.length);
+    el('cloudUploadStats').textContent = '';
+    el('cloudUploadPercent').textContent = '';
+    el('cloudUploadBar').style.width = '0';
+  }
+  el('cloudUploadTrack').hidden = !active.length;
+  el('cloudUploadList').replaceChildren(...items.map(itemRow));
+  el('cloudUploadClear').hidden = active.length > 0 || failed.length < 2;
+
+  // Uploads finished since the popup last looked: the first look counts only the last minute.
+  const uploaded = Array.isArray(state.uploaded) ? state.uploaded : [];
+  const news = uploaded.filter(entry => (seenSeq === null ? Date.now() - entry.at < RECENT_MS : entry.seq > seenSeq));
+  seenSeq = state.finished ?? seenSeq;
+  if (news.length) {
+    for (const entry of news) if (Number.isSafeInteger(entry.file)) fresh.add(entry.file);
+    if (!active.length) toast(news.length === 1 ? t.toastOne(news[0].name) : t.toastMany(news.length));
+    reloadList();
+  }
 }
 
 function uploads() {
