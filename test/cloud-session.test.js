@@ -105,7 +105,7 @@ test('only the popup can watch uploads, and the helper session serves a batch wi
   assert.ok(api.uploads);
   const s = session();
   assert.deepEqual(await s.call({ view: 'reserve', account: 7, name: 'a.pdf', size: 6, key: 'k'.repeat(36) }),
-    { status: 200, code: null, file: { id: 41, size: 6, uploaded: 6, complete: true } });
+    { status: 200, code: null, file: { id: 41, size: 6, uploaded: 6, complete: true }, folder: null });
   await s.call({ view: 'chunk', account: 7, file: 41, offset: 0, data: 'AAAA' });
   assert.deepEqual(await s.call({ view: 'chunk', account: 7, file: 'x', offset: 0, data: 'AAAA' }), { status: 400 });
   assert.deepEqual(await s.call({ view: 'share', account: 7, file: 41 }), { status: 400 }, 'the upload session cannot share');

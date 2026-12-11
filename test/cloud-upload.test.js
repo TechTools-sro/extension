@@ -112,3 +112,21 @@ test('the worker uploads queued files one by one: a finished file leaves the lis
   await out.run();
   assert.deepEqual(posted.at(-1).items.map(i => [i.state, i.code]), [['failed', 'SIGNED_OUT']]);
 });
+
+test('a dropped folder is made again in Cloud, reusing folders already there, and its files go inside', async () => {
+  const { cloudUploads } = await import('../lib/cloud-uploads.js');
+  const entries = new Map([
+    [1, { file: new File(['a'], 'a.txt'), key: 'k1'.repeat(10), tier: 'slow', folder: 5, dirs: ['Fotky', 'Leto'] }],
+    [2, { file: new File(['b'], 'b.txt'), key: 'k2'.repeat(10), tier: 'slow', folder: 5, dirs: ['Fotky', 'Leto'] }],
+    [3, { file: new File(['c'], 'c.txt'), key: 'k3'.repeat(10), tier: 'slow', folder: 5, dirs: ['Fotky', '..', 'a/b'] }],
+  ]);
+  const queue = { queuedKeys: async () => [...entries.keys()], readQueued: async id => entries.get(id), removeQueued: async id => { entries.delete(id); } };
+  const calls = [];
+  const helper = () => ({ call: async request => { calls.push(request); return { status: 201, folder: { id: 70 + calls.length } }; }, release: async () => {} });
+  const placed = [];
+  const upload = async (file, options) => { placed.push([file.name, options.tier, options.folder]); return { id: 1, complete: true }; };
+  const folders = async (owner, tier) => (tier === 'slow' ? [{ id: 60, name: 'Fotky', parent_id: 5, tier: 'slow' }, { id: 61, name: 'Fotky', parent_id: null, tier: 'slow' }] : []);
+  await cloudUploads(helper, { queue, account: async () => ({ status: 200, account: { id: 7 } }), upload, folders }).run();
+  assert.deepEqual(calls, [{ view: 'folder', account: 7, name: 'Leto', tier: 'slow', parent: 60 }], 'Fotky existed under folder 5, Leto was made once');
+  assert.deepEqual(placed, [['a.txt', 'slow', 71], ['b.txt', 'slow', 71], ['c.txt', 'slow', 60]], 'unsafe path parts are dropped');
+});

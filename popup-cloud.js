@@ -15,7 +15,7 @@ const t = strings({
   error: 'Could not load TechTools Cloud.', more: 'More files', retry: 'Try again', mail: 'Open in Mail',
   share: 'Share', download: 'Download', partial: 'Incomplete upload', limit: 'Paste Share supports files from 1 B to 250 MiB.',
   partialShort: 'Incomplete', of: ' of ', uploaded: 'Uploaded ', changed: 'The signed-in account changed. The list was reloaded.',
-  dropHere: 'Drop files here to upload to TechTools Cloud', dropTo: 'Drop files here. They go to ', choose: 'Choose files',
+  dropHere: 'Drop files or folders here to upload to TechTools Cloud', dropTo: 'Drop files or folders here. They go to ', choose: 'Choose files', chooseFolder: 'Choose a folder',
   fast: 'Fast storage', slow: 'Slow storage', root: 'Cloud', folderEmpty: 'This folder is empty.', storageEmpty: 'Nothing in this storage yet.',
   openFolder: 'Open folder', zip: 'Download as ZIP', otherTier: n => `${n} more ${n === 1 ? 'file is' : 'files are'} here in the other storage`, of2: ' of ', clear: 'Dismiss failed',
   waiting: 'Waiting', failed: 'Not uploaded', retry: 'Try again', dismiss: 'Remove', newBadge: 'New',
@@ -39,7 +39,7 @@ const t = strings({
   error: 'TechTools Cloud se nepodařilo načíst.', more: 'Další soubory', retry: 'Zkusit znovu', mail: 'Otevřít v Mailu',
   share: 'Sdílet', download: 'Stáhnout', partial: 'Nedokončené nahrávání', limit: 'Paste Share podporuje soubory od 1 B do 250 MiB.',
   partialShort: 'Nedokončeno', of: ' z ', uploaded: 'Nahráno ', changed: 'Přihlášený účet se změnil. Seznam byl znovu načten.',
-  dropHere: 'Přetáhněte soubory sem a nahrají se do TechTools Cloud', dropTo: 'Přetáhněte soubory sem. Nahrají se do: ', choose: 'Vybrat soubory',
+  dropHere: 'Přetáhněte sem soubory nebo složky a nahrají se do TechTools Cloud', dropTo: 'Přetáhněte sem soubory nebo složky. Nahrají se do: ', choose: 'Vybrat soubory', chooseFolder: 'Vybrat složku',
   fast: 'Rychlé úložiště', slow: 'Pomalé úložiště', root: 'Cloud', folderEmpty: 'Tahle složka je prázdná.', storageEmpty: 'V tomhle úložišti zatím nic není.',
   openFolder: 'Otevřít složku', zip: 'Stáhnout jako ZIP', otherTier: n => `V druhém úložišti ${n === 1 ? 'je tu ještě 1 soubor' : n < 5 ? `jsou tu ještě ${n} soubory` : `je tu ještě ${n} souborů`}`, of2: ' z ', clear: 'Zavřít chyby',
   waiting: 'Čeká', failed: 'Nenahráno', retry: 'Zkusit znovu', dismiss: 'Odebrat', newBadge: 'Nový',
@@ -64,6 +64,7 @@ el('cloudRetry').textContent = t.retry;
 el('cloudDropText').textContent = t.dropHere;
 el('cloudDropIcon').append(icon('upload'));
 el('cloudPick').textContent = t.choose;
+el('cloudPickFolder').textContent = t.chooseFolder;
 el('cloudUploadClear').textContent = t.clear;
 el('cloudHero').append(icon('cloud'));
 
@@ -593,8 +594,9 @@ function uploads() {
   return connection;
 }
 
+// Takes files, or { file, dirs } for a file inside a dropped or chosen folder (dirs = its folder path, the folder itself first).
 async function upload(files) {
-  const list = [...files].filter(file => file instanceof File);
+  const list = [...files].filter(entry => entry instanceof File || (entry?.file instanceof File && Array.isArray(entry.dirs)));
   if (!list.length) return;
   try {
     await queueFiles(list, place);
@@ -606,6 +608,11 @@ async function upload(files) {
 }
 
 el('cloudPick').addEventListener('click', () => el('cloudInput').click());
+el('cloudPickFolder').addEventListener('click', () => el('cloudFolderInput').click());
+el('cloudFolderInput').addEventListener('change', () => {
+  upload([...el('cloudFolderInput').files].map(file => ({ file, dirs: (file.webkitRelativePath || '').split('/').slice(0, -1) })));
+  el('cloudFolderInput').value = '';
+});
 el('cloudInput').addEventListener('change', () => {
   upload(el('cloudInput').files);
   el('cloudInput').value = '';

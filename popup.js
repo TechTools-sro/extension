@@ -53,8 +53,8 @@ for (const button of tabs) {
 // Files dropped anywhere on the popup go to TechTools Cloud, never into the popup itself. Every drag is cancelled, because
 // one Chrome does not report as files (a file manager's link to a file on Linux) would otherwise open the file in the popup.
 const DROP_TEXT = strings(
-  { text: 'Drop to upload to TechTools Cloud', folders: 'Folders are skipped. Drop the files inside them.', none: 'The browser did not hand over this file. Use Choose files.' },
-  { text: 'Pusťte a nahraje se do TechTools Cloud', folders: 'Složky se přeskočí. Přetáhněte soubory z nich.', none: 'Prohlížeč tento soubor nepředal. Použijte Vybrat soubory.' },
+  { text: 'Drop to upload to TechTools Cloud', none: 'The browser did not hand over these files. Use Choose files or Choose a folder.', many: 'Only the first 5000 files are uploaded.' },
+  { text: 'Pusťte a nahraje se do TechTools Cloud', none: 'Prohlížeč tyto soubory nepředal. Použijte Vybrat soubory nebo Vybrat složku.', many: 'Nahraje se jen prvních 5000 souborů.' },
 );
 const cover = document.getElementById('dropCover');
 document.getElementById('dropText').textContent = DROP_TEXT.text;
@@ -87,16 +87,43 @@ window.addEventListener('drop', (event) => {
   endDrag();
   const transfer = event.dataTransfer;
   if (!transfer) return;
-  // A folder arrives without readable bytes, so it is left out.
-  const entries = [...transfer.items].filter(item => item.kind === 'file');
-  let files = entries.filter(item => !item.webkitGetAsEntry?.()?.isDirectory).map(item => item.getAsFile()).filter(Boolean);
-  if (!entries.length) files = [...transfer.files];
+  // Entries must be taken while the drop event runs: the browser empties the transfer right after it.
+  const items = [...transfer.items].filter(item => item.kind === 'file');
+  const entries = items.map(item => item.webkitGetAsEntry?.() ?? null);
+  const loose = items.map((item, index) => (entries[index]?.isDirectory ? null : item.getAsFile())).filter(Boolean);
+  const folders = entries.filter(entry => entry?.isDirectory);
+  const plain = items.length ? [] : [...transfer.files];
   show('cloud', true);
-  if (files.length) cloudPanel.upload(files);
   const notice = document.getElementById('cloudNotice');
-  if (!files.length) notice.textContent = entries.length ? DROP_TEXT.folders : DROP_TEXT.none;
-  else if (files.length < entries.length) notice.textContent = DROP_TEXT.folders;
+  readFolders(folders).then(({ found, cut }) => {
+    const files = [...loose, ...plain, ...found];
+    if (files.length) cloudPanel.upload(files);
+    notice.textContent = !files.length ? DROP_TEXT.none : cut ? DROP_TEXT.many : '';
+  });
 }, true);
+
+const MAX_FOLDER_FILES = 5000;
+// Every file inside the dropped folders, each with its folder path, the dropped folder itself first.
+async function readFolders(roots) {
+  const found = [];
+  let cut = false;
+  const readAll = reader => new Promise(resolve => {
+    const all = [];
+    const next = () => reader.readEntries(batch => { if (!batch.length) resolve(all); else { all.push(...batch); next(); } }, () => resolve(all));
+    next();
+  });
+  async function walk(entry, dirs) {
+    if (found.length >= MAX_FOLDER_FILES) { cut = true; return; }
+    if (entry.isFile) {
+      const file = await new Promise(resolve => entry.file(resolve, () => resolve(null)));
+      if (file) found.push({ file, dirs });
+      return;
+    }
+    for (const child of await readAll(entry.createReader())) await walk(child, entry.isDirectory && child.isDirectory ? [...dirs, child.name] : dirs);
+  }
+  for (const root of roots) await walk(root, [root.name]);
+  return { found, cut };
+}
 
 document.getElementById('openOptions').addEventListener('click', () => {
   chrome.runtime.openOptionsPage();

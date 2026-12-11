@@ -115,3 +115,15 @@ test('a chunk is decoded and sent as bytes to the offset, and a refusal returns 
   const odd = harness({ ok: false, status: 400, json: async () => ({ code: '<b>x</b>' }) });
   assert.deepEqual(plain(await odd.send({ type: 'cloud-chunk', account: 7, file: 41, offset: 3, data: 'AAAA' })), { status: 400, code: null });
 });
+
+test('a new folder posts its name, storage and parent, and only its id comes back', async () => {
+  const h = harness({ ok: true, status: 201, json: async () => ({ id: 70, name: 'Fotky', parent_id: 5, tier: 'slow', secret: 'x' }) });
+  assert.deepEqual(plain(await h.send({ type: 'cloud-folder', account: 7, name: 'Fotky', tier: 'slow', parent: 5 })), { status: 201, folder: { id: 70 } });
+  const [[path, options]] = h.requests;
+  assert.equal(path, '/cloud-space-api/folders');
+  assert.deepEqual(JSON.parse(options.body), { name: 'Fotky', tier: 'slow', parent_id: 5 });
+  assert.equal(options.headers['X-Expected-Account-Id'], '7');
+  for (const bad of [{ name: 'a/b', tier: 'fast' }, { name: '', tier: 'fast' }, { name: 'x', tier: 'cold' }, { name: 'x', tier: 'fast', parent: -1 }]) {
+    assert.equal(await h.send({ type: 'cloud-folder', account: 7, ...bad }), null);
+  }
+});

@@ -1,5 +1,5 @@
 // Runs only in the script-free helper page on techtools.cz. The server takes Cloud writes from a techtools.cz page alone,
-// so the extension worker hands this page a Paste Share request or an upload reservation and its chunks.
+// so the extension worker hands this page a Paste Share request, a new folder, or an upload reservation and its chunks.
 (() => {
   if (location.origin !== 'https://techtools.cz' || location.pathname !== '/tools/magic-extension/session.html' || window.top !== window) return;
   const positive = value => Number.isSafeInteger(value) && value > 0;
@@ -62,7 +62,24 @@
     }).then(uploadReply);
   }
 
-  const HANDLERS = { 'cloud-share': share, 'cloud-reserve': reserve, 'cloud-chunk': chunk };
+  // A folder for a dropped folder. Only its id goes back.
+  function folder(message) {
+    const { name } = message;
+    if (typeof name !== 'string' || !name.trim() || name.length > 255 || /[\u0000-\u001f/\\]/.test(name)) return null;
+    if (message.tier !== 'fast' && message.tier !== 'slow') return null;
+    if (message.parent != null && !positive(message.parent)) return null;
+    const body = { name, tier: message.tier };
+    if (message.parent) body.parent_id = message.parent;
+    return send('/cloud-space-api/folders', message.account, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    }).then(async response => {
+      const data = await response.json().catch(() => null);
+      if (!response.ok) return { status: response.status, code: typeof data?.code === 'string' && CODE.test(data.code) ? data.code : null };
+      return positive(data?.id) ? { status: response.status, folder: { id: data.id } } : { status: 502 };
+    });
+  }
+
+  const HANDLERS = { 'cloud-share': share, 'cloud-reserve': reserve, 'cloud-chunk': chunk, 'cloud-folder': folder };
 
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('background.js') || sender.tab) return false;
