@@ -3,7 +3,7 @@ import { locale, strings } from './lib/i18n.js';
 import { cloudDownloadUrl, pasteShareUrl } from './lib/links.js';
 import { fileKind, formatDate, formatSize, shareable, splitName, uploadShare } from './lib/cloud-format.js';
 import { readAccount, readFiles } from './lib/cloud-api.js';
-import { openUploader } from './lib/uploader.js';
+import { queueFiles } from './lib/drop-queue.js';
 const el = id => document.getElementById(id);
 const t = strings({
   copyLink: 'Copy link', close: 'Close', copied: 'Link copied.', preparing: 'Creating your link…',
@@ -15,7 +15,16 @@ const t = strings({
   error: 'Could not load TechTools Cloud.', more: 'More files', retry: 'Try again', mail: 'Open in Mail',
   share: 'Share', download: 'Download', partial: 'Incomplete upload', limit: 'Paste Share supports files from 1 B to 250 MiB.',
   partialShort: 'Incomplete', of: ' of ', uploaded: 'Uploaded ', changed: 'The signed-in account changed. The list was reloaded.',
-  upload: 'Upload files',
+  dropHere: 'Drop files here to upload to TechTools Cloud', choose: 'Choose files', clear: 'Clear finished',
+  waiting: 'Waiting', uploading: 'Uploading', done: 'Uploaded', failed: 'Not uploaded', summary: (ok, all) => `Uploaded ${ok} of ${all}`,
+  queueError: 'The files could not be prepared for upload. Try again.',
+  codes: {
+    PREMIUM_REQUIRED: 'Needs TechTools Premium.', QUOTA_EXCEEDED: 'Not enough space left in TechTools Cloud.',
+    FILE_TOO_LARGE: 'A file can be up to 100 GB.', FILE_LIMIT: 'TechTools Cloud is full: 10,000 files at most.',
+    INVALID_NAME: 'This file name is not allowed.', RATE_LIMITED: 'Too many uploads. Try again in a minute.',
+    STORAGE_UNAVAILABLE: 'Storage is temporarily unavailable.', ACCOUNT: 'The signed-in account changed.',
+    SIGNED_OUT: 'Sign in to TechTools first.', OTHER: 'The upload did not finish.',
+  },
 }, {
   copyLink: 'Kopírovat odkaz', close: 'Zavřít', copied: 'Odkaz zkopírován.', preparing: 'Vytvářím odkaz…',
   expires: 'Odkaz platí jeden rok, do ', shareError: 'Odkaz se nepodařilo načíst. Zavřete dialog a zkuste to znovu.',
@@ -26,7 +35,16 @@ const t = strings({
   error: 'TechTools Cloud se nepodařilo načíst.', more: 'Další soubory', retry: 'Zkusit znovu', mail: 'Otevřít v Mailu',
   share: 'Sdílet', download: 'Stáhnout', partial: 'Nedokončené nahrávání', limit: 'Paste Share podporuje soubory od 1 B do 250 MiB.',
   partialShort: 'Nedokončeno', of: ' z ', uploaded: 'Nahráno ', changed: 'Přihlášený účet se změnil. Seznam byl znovu načten.',
-  upload: 'Nahrát soubory',
+  dropHere: 'Přetáhněte soubory sem a nahrají se do TechTools Cloud', choose: 'Vybrat soubory', clear: 'Skrýt hotové',
+  waiting: 'Čeká', uploading: 'Nahrávám', done: 'Nahráno', failed: 'Nenahráno', summary: (ok, all) => `Nahráno ${ok} z ${all}`,
+  queueError: 'Soubory se nepodařilo připravit k nahrání. Zkuste to znovu.',
+  codes: {
+    PREMIUM_REQUIRED: 'Potřebuje TechTools Premium.', QUOTA_EXCEEDED: 'V TechTools Cloud už není dost místa.',
+    FILE_TOO_LARGE: 'Soubor může mít nejvýš 100 GB.', FILE_LIMIT: 'TechTools Cloud je plný: nejvýš 10 000 souborů.',
+    INVALID_NAME: 'Tento název souboru není povolený.', RATE_LIMITED: 'Moc nahrávání naráz. Zkuste to za minutu.',
+    STORAGE_UNAVAILABLE: 'Úložiště je dočasně nedostupné.', ACCOUNT: 'Přihlášený účet se změnil.',
+    SIGNED_OUT: 'Nejdřív se přihlaste do TechTools.', OTHER: 'Nahrávání se nedokončilo.',
+  },
 });
 
 el('cloudSignIn').textContent = t.sign;
@@ -35,9 +53,10 @@ el('cloudMore').textContent = t.more;
 el('cloudMail').textContent = t.mail;
 el('cloudMail').append(icon('external'));
 el('cloudRetry').textContent = t.retry;
-el('cloudUpload').textContent = t.upload;
-el('cloudUpload').prepend(icon('upload'));
-el('cloudUpload').addEventListener('click', () => openUploader());
+el('cloudDropText').textContent = t.dropHere;
+el('cloudDropIcon').append(icon('upload'));
+el('cloudPick').textContent = t.choose;
+el('cloudUploadClear').textContent = t.clear;
 el('cloudHero').append(icon('cloud'));
 
 // Account names and file lists live in this page only, for as long as the popup is open.
@@ -143,7 +162,7 @@ function reset() {
   el('cloudAccount').textContent = '';
   el('cloudPremium').hidden = true;
   el('cloudFiles').replaceChildren();
-  el('cloudMail').hidden = el('cloudMore').hidden = el('cloudSignIn').hidden = el('cloudRetry').hidden = el('cloudUpload').hidden = true;
+  el('cloudMail').hidden = el('cloudMore').hidden = el('cloudSignIn').hidden = el('cloudRetry').hidden = el('cloudDrop').hidden = true;
 }
 
 function unavailable(guest) {
@@ -254,7 +273,7 @@ async function list(account, cursor, version) {
   loaded = true;
   el('cloudPremium').hidden = true;
   el('cloudMail').hidden = false;
-  el('cloudUpload').hidden = !data.available;
+  el('cloudDrop').hidden = !data.available;
   for (const file of data.files) el('cloudFiles').append(fileRow(file, data.available, account));
   for (const stem of el('cloudFiles').querySelectorAll('.cloud-stem:not(.is-cut)')) {
     stem.classList.toggle('is-cut', stem.scrollWidth > stem.clientWidth);
@@ -290,11 +309,87 @@ el('cloudRetry').addEventListener('click', () => { reset(); refresh(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 window.addEventListener('focus', () => refresh());
 
+// Uploads run in the worker, so they go on when the popup closes. The popup queues files and shows their progress.
+const percent = new Intl.NumberFormat(locale, { style: 'percent' });
+let uploadPort = null, finishedSeen = null;
+
+function uploadRow(item) {
+  const row = fileRow({ id: 0, name: item.name, size: item.size, uploaded: item.sent, complete: item.state === 'done', created: '' }, false, null);
+  row.className = 'cloud-row is-' + ({ waiting: 'uploading', active: 'uploading', done: 'uploaded', failed: 'failed' }[item.state] ?? 'uploading');
+  const meta = row.querySelector('.cloud-meta');
+  const size = formatSize(item.size, locale);
+  const share = item.size ? Math.min(item.sent / item.size, 1) : (item.state === 'done' ? 1 : 0);
+  meta.title = '';
+  meta.textContent = item.state === 'done' ? t.done + ' · ' + size
+    : item.state === 'failed' ? t.failed + ' · ' + (t.codes[item.code] ?? t.codes.OTHER)
+    : item.state === 'active' ? t.uploading + ' ' + percent.format(share) + ' · ' + formatSize(item.sent, locale) + t.of + size
+    : t.waiting + ' · ' + size;
+  row.querySelector('.cloud-progress')?.remove();
+  if (item.state === 'waiting' || item.state === 'active') {
+    const bar = document.createElement('span');
+    bar.className = 'cloud-progress';
+    const fill = document.createElement('span');
+    fill.style.width = Math.round(share * 100) + '%';
+    bar.append(fill);
+    row.querySelector('.cloud-text').append(bar);
+  }
+  return row;
+}
+
+function showUploads(state) {
+  const items = Array.isArray(state.items) ? state.items : [];
+  el('cloudUploads').hidden = items.length === 0;
+  el('cloudUploadList').replaceChildren(...items.map(uploadRow));
+  const ok = items.filter(item => item.state === 'done').length;
+  const bytes = items.reduce((sum, item) => sum + item.size, 0);
+  const sent = items.reduce((sum, item) => sum + (item.state === 'failed' ? 0 : item.sent), 0);
+  const share = bytes ? sent / bytes : (items.length ? ok / items.length : 0);
+  el('cloudUploadTotal').value = share;
+  el('cloudUploadSummary').textContent = items.length ? t.summary(ok, items.length) + ' · ' + percent.format(share) : '';
+  el('cloudUploadClear').hidden = !items.some(item => item.state === 'done' || item.state === 'failed');
+  // A finished upload is a new file in the list below.
+  if (finishedSeen !== null && state.finished > finishedSeen && identity && visible) { reset(); el('cloudNotice').textContent = ''; refresh(); }
+  finishedSeen = state.finished;
+}
+
+function uploads() {
+  if (uploadPort) return uploadPort;
+  const connection = chrome.runtime.connect({ name: 'tt-cloud-upload' });
+  uploadPort = connection;
+  connection.onMessage.addListener(message => { if (message?.view === 'uploads') showUploads(message); });
+  connection.onDisconnect.addListener(() => {
+    void chrome.runtime.lastError;
+    if (uploadPort === connection) uploadPort = null;
+  });
+  return connection;
+}
+
+async function upload(files) {
+  const list = [...files].filter(file => file instanceof File);
+  if (!list.length) return;
+  try {
+    await queueFiles(list);
+  } catch {
+    el('cloudNotice').textContent = t.queueError;
+    return;
+  }
+  try { uploads().postMessage({ view: 'start' }); } catch { uploadPort = null; uploads().postMessage({ view: 'start' }); }
+}
+
+el('cloudPick').addEventListener('click', () => el('cloudInput').click());
+el('cloudInput').addEventListener('change', () => {
+  upload(el('cloudInput').files);
+  el('cloudInput').value = '';
+});
+el('cloudUploadClear').addEventListener('click', () => uploads().postMessage({ view: 'clear' }));
+
 export const cloudPanel = {
   show() {
     visible = true;
+    uploads();
     refresh();
   },
+  upload,
   hide() {
     visible = false;
     generation++;

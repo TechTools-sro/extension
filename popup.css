@@ -1,7 +1,7 @@
-html, body { width: 360px; }
+html, body { width: 780px; }
 html { height: 600px; }
 
-body { display: flex; flex-direction: column; height: 600px; padding: 14px 14px 6px; font-size: 14px; }
+body { display: flex; flex-direction: column; height: 600px; padding: 16px 20px 6px; font-size: 15px; }
 
 .top { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .top h1 { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
@@ -10,7 +10,7 @@ body { display: flex; flex-direction: column; height: 600px; padding: 14px 14px 
 .state.is-off { color: var(--ink-faint); }
 
 .tabs { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; margin: 0 -14px 10px; padding: 0 14px; border-bottom: 1px solid var(--line); }
-.tab { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 46px; padding: 0 4px; font-size: 13px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-soft); font-weight: 650; cursor: pointer; }
+.tab { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 46px; padding: 0 4px; font-size: 14.5px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-soft); font-weight: 650; cursor: pointer; }
 .tab svg { width: 17px; height: 17px; flex: none; }
 .tab:hover { color: var(--ink); }
 .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
@@ -136,4 +136,18 @@ body { display: flex; flex-direction: column; height: 600px; padding: 14px 14px 
 .tool-desc { overflow: hidden; color: var(--ink-soft); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .tool-all { align-self: center; flex: none; }
 
-.drop-cover { position: fixed; inset: 6px; z-index: 10; display: grid; place-items: center; padding: 20px; border: 2px dashed var(--accent); border-radius: var(--radius-big); background: rgb(15 15 26 / .92); color: var(--ink); font-size: 15px; font-weight: 700; text-align: center; pointer-events: none; }
+.drop-cover { position: fixed; inset: 8px; z-index: 10; display: grid; place-items: center; padding: 20px; border: 3px dashed var(--accent); border-radius: var(--radius-big); background: rgb(15 15 26 / .9); color: var(--ink); font-size: 22px; font-weight: 700; text-align: center; pointer-events: none; }
+
+.cloud-drop { display: flex; flex: none; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border: 2px dashed var(--line-strong); border-radius: var(--radius-big); background: var(--panel); }
+.cloud-drop-icon { display: grid; flex: none; place-items: center; color: var(--accent); }
+.cloud-drop-icon svg { width: 26px; height: 26px; }
+.cloud-drop-text { flex: 1; color: var(--ink-soft); font-weight: 600; }
+body.is-dragging .cloud-drop { border-color: var(--accent); background: var(--raised); }
+.cloud-uploads { display: grid; flex: none; gap: 6px; }
+.cloud-uploads-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cloud-uploads-summary { font-weight: 700; font-variant-numeric: tabular-nums; }
+.cloud-uploads-total { width: 100%; height: 6px; accent-color: var(--accent); }
+.cloud-row.is-uploading .cloud-progress span { background: var(--accent); }
+.cloud-row.is-uploaded .cloud-meta { color: var(--leaves); }
+.cloud-row.is-failed .cloud-icon { --kind: var(--stays); }
+.cloud-row.is-failed .cloud-meta { color: var(--stays); }

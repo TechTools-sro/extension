@@ -62,7 +62,20 @@
     <div class="cloud-scroll">
       <span class="cloud-hero" id="cloudHero" aria-hidden="true"></span>
       <p id="cloudNotice" class="note cloud-notice" role="status"></p>
-      <button id="cloudUpload" class="btn btn-primary cloud-wide" type="button" hidden>Upload files</button>
+      <div id="cloudDrop" class="cloud-drop" hidden>
+        <span class="cloud-drop-icon" id="cloudDropIcon" aria-hidden="true"></span>
+        <span id="cloudDropText" class="cloud-drop-text">Drop files here to upload</span>
+        <button id="cloudPick" class="btn" type="button">Choose files</button>
+        <input id="cloudInput" type="file" multiple hidden>
+      </div>
+      <section id="cloudUploads" class="cloud-uploads" aria-labelledby="cloudUploadSummary" hidden>
+        <div class="cloud-uploads-head">
+          <span id="cloudUploadSummary" class="cloud-uploads-summary" role="status"></span>
+          <button id="cloudUploadClear" class="link" type="button" hidden>Clear finished</button>
+        </div>
+        <progress id="cloudUploadTotal" class="cloud-uploads-total" max="1" value="0"></progress>
+        <ul id="cloudUploadList" class="cloud-list"></ul>
+      </section>
       <ul id="cloudFiles" class="cloud-list" aria-labelledby="cloudTitle"></ul>
       <button id="cloudMore" class="btn cloud-wide" type="button" hidden>More files</button>
       <button id="cloudRetry" class="btn cloud-wide" type="button" hidden>Try again</button>

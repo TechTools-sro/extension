@@ -2,7 +2,7 @@
 
 The [TechTools](https://techtools.cz/) toolbar button: search and open every tool, see your latest TechTools Mail, browse and
 share your TechTools Cloud files and, only if you turn it on, see where your browsing time goes on your own dashboard.
-Works in Chrome, Edge, Brave and other Chromium browsers (version 116 or newer). The source is public so that you can check
+Works in Chrome, Edge, Brave and other Chromium browsers (version 110 or newer). The source is public so that you can check
 every claim below.
 
 ## Install
@@ -30,7 +30,6 @@ asking again, and leaves the private-network setting off so that your stats do n
 |---|---|---|
 | `https://techtools.cz/*` | Install | Read your account, mail list, files and the tool catalog from techtools.cz with your sign-in |
 | `storage`, `alarms` | Install, no prompt | Settings, the Activity queue, the cached catalog, the unread badge refresh |
-| `sidePanel` | Install, no prompt | The TechTools Cloud upload panel, which stays open while you drag files into it |
 | `tabs`, `idle`, `webNavigation` | When you turn Activity on | Activity time per page. Given back when you turn it off |
 | `downloads` | When you turn on download counts | Count and bytes per day. Given back when you turn Activity off |
 
@@ -54,19 +53,20 @@ number and a flag are stored. The first answer that says you are signed out clea
 
 The popup shows the account signed in on techtools.cz in this browser profile. If your account needs Premium, **Get Premium** opens TechTools Mail to activate your free lifetime 5 GB with your name and phone number. With Premium, open the **Cloud** tab to browse and download your files, including additional pages. Each file shows its type, size and upload date, and an incomplete upload shows its progress. **Share** creates a one-year Paste Share link to a copy of a completed file from 1 byte to 250 MiB. Copy the link in the popup. Folders and file management are in **Open in Mail**.
 
-**Upload files** opens the upload panel at the side of the browser window. Drag files from your computer into it, or
-press **Choose files**: each file starts uploading at once and shows its progress, and the panel shows how many are done.
-The panel stays open while you work in other windows, which a popup cannot do: a popup closes as soon as you click into
-another window. Files dropped on the popup itself are handed to the panel, or to an upload tab when no panel is open.
-Folders are skipped with a note. Closing the panel stops the upload; the unfinished part shows as an incomplete upload.
+**Upload** right in the popup: drag files onto it, or press **Choose files** in the Cloud tab. The popup switches to
+the Cloud tab, each file starts uploading at once with its own progress bar, and the top line shows how many are done and
+the total percent. The upload runs in the extension's background worker, so it goes on when the popup closes, and the
+popup shows where it got the next time you open it. A finished file appears in the list. Folders are skipped with a note.
+Chrome closes a popup when another window takes focus. If yours closes before you can drop, use **Choose files**.
 
 TechTools Cloud works when Activity is off. The popup reads your account and file list straight from techtools.cz with your
 browser's TechTools sign-in, rechecks the account when it gets focus, and keeps names and files in memory only. Only the chosen
 tab is saved. A download opens the file address in a background tab, which Chrome turns into a download and closes. **Share** and
 uploads are the writes: the server accepts them only from a techtools.cz page, so the extension opens a script-free helper page
-on techtools.cz in the background and closes it again when the share or the upload batch is done. The panel reads each file
-in 2 MiB pieces and the helper page sends them, the same chunked upload TechTools Mail uses. Files waiting to be handed from
-the popup to the panel stay in the extension's own storage only until the panel takes them.
+on techtools.cz in the background and closes it again when the share or the upload batch is done. The worker reads each file
+in 2 MiB pieces and the helper page sends them, the same chunked upload TechTools Mail uses. Files waiting for upload stay in
+the extension's own storage (IndexedDB) and are removed when their upload ends. A worker that stopped resumes them on the same
+reservation. File names and progress are kept in the worker's memory only.
 
 ## Activity
 
